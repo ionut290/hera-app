@@ -1,5 +1,5 @@
 const CACHE_NAME = "varga-cantieri-shell-v246";
-const CACHE_RESET_VERSION = "20261120-password-selfservice1";
+const CACHE_RESET_VERSION = "20261129-privacy1";
 const APP_SHELL = [
   "./",
   "./index.html",

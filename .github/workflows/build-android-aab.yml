@@ -4,21 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - release/varga-original-android-recovery
+      - security/operator-profile-consolidation
     paths:
       - ".github/workflows/build-android-aab.yml"
-      - "scripts/**"
-      - "*.html"
-      - "*.js"
-      - "*.css"
-      - "piano-neve/**"
 
 permissions:
   contents: read
 
 jobs:
   build-aab:
-    if: github.ref == 'refs/heads/release/varga-original-android-recovery'
+    if: github.ref == 'refs/heads/security/operator-profile-consolidation'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -46,6 +41,8 @@ jobs:
         run: |
           npm run sync:service-worker-assets
           npm run check:syntax
+          node scripts/check-operator-profile-privacy.cjs
+          node scripts/check-header-loader-dedupe.js
           npm run check:app-update
           npm run check:notifications
           npm run check:auth-login
@@ -80,6 +77,8 @@ jobs:
             assert.ok(fs.statSync('www/'+asset).size > 0, asset);
           }
           assert.ok(!fs.existsSync('www/staging'), 'Staging files must not be packed');
+          assert.ok(fs.existsSync('www/squad-operator-profile.js'));
+          assert.ok(!fs.existsSync('www/operator-profile-feature.js'));
           console.log('Original Android package verified: production identity, assets and snow modules.');
           JS
           test -s www/update-app-feature.js
@@ -305,7 +304,7 @@ jobs:
           AAB="android/app/build/outputs/bundle/release/app-release.aab"
           test -f "$AAB"
           unzip -t "$AAB"
-          for asset in index.html firebase-config.js style.css approval-access.js icons/varga-cantieri-512.png piano-neve/index.html salatura-strada-integration.js; do
+          for asset in index.html firebase-config.js style.css approval-access.js icons/varga-cantieri-512.png piano-neve/index.html salatura-strada-integration.js squad-operator-profile.js; do
             unzip -p "$AAB" "base/assets/public/$asset" | cmp "www/$asset" -
           done
           jarsigner -verify -verbose -certs "$AAB"
@@ -346,18 +345,77 @@ jobs:
           "$ANDROID_BUILD_TOOLS/apksigner" verify --verbose "$APK_OUTPUT"
           "$ANDROID_BUILD_TOOLS/aapt" dump badging "$APK_OUTPUT" | grep -F "package: name='it.vargacantieri.hera'"
 
-      - name: Upload installable Android APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: VARGA-CANTIERI-APK-${{ github.run_number }}
-          path: ${{ runner.temp }}/varga-cantieri-universal.apk
-          if-no-files-found: error
-          retention-days: 30
+      - name: Scan signed candidate with updated ClamAV
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p scan-samples
+          cp android/app/build/outputs/bundle/release/app-release.aab scan-samples/
+          cp "$RUNNER_TEMP/varga-cantieri-universal.apk" scan-samples/
+          cp -R www scan-samples/web-source
+          sudo apt-get update
+          sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          clamscan --version
+          clamscan --recursive --infected --max-filesize=100M --max-scansize=500M --bytecode-timeout=120000 scan-samples 2>&1 | tee scan-result.txt
+          if grep -Ei 'bytecode.*(timed out|failed to run)|Exceeded time limit' scan-result.txt; then
+            echo "Incomplete antivirus analysis"
+            exit 1
+          fi
+          sha256sum scan-samples/app-release.aab scan-samples/varga-cantieri-universal.apk
 
-      - name: Upload official Play Store bundle
+      - name: Upload candidate for isolated Defender scan only
         uses: actions/upload-artifact@v4
         with:
-          name: VARGA-CANTIERI-AAB-${{ github.run_number }}
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          name: QUARANTINE-ANDROID-REVIEW-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            ${{ runner.temp }}/varga-cantieri-universal.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
+
+  defender-review:
+    needs: build-aab
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Update Microsoft Defender
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-MpComputerStatus).AntivirusEnabled) { throw 'Defender unavailable' }
+          Update-MpSignature
+          Get-MpComputerStatus | Select-Object AntivirusEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+      - name: Download candidate for analysis
+        uses: actions/download-artifact@v4
+        with:
+          name: QUARANTINE-ANDROID-REVIEW-${{ github.run_number }}
+          path: samples
+      - name: Scan archives and extracted web scripts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(Get-ChildItem samples -Recurse -File)
+          if ($files.Count -ne 2) { throw 'Candidate artifacts missing' }
+          $files | Get-FileHash -Algorithm SHA256
+          @'
+          import pathlib, zipfile
+          root = pathlib.Path('samples')
+          for path in list(root.rglob('*')):
+              if path.suffix not in ('.apk', '.aab'):
+                  continue
+              out = root / ('scripts-' + path.suffix[1:])
+              out.mkdir(exist_ok=True)
+              with zipfile.ZipFile(path) as archive:
+                  for i, member in enumerate(archive.namelist()):
+                      if member.endswith('.js'):
+                          (out / (str(i) + '.js')).write_bytes(archive.read(member))
+          '@ | python -
+          if ($LASTEXITCODE -ne 0) { throw 'Script extraction failed' }
+          $start = Get-Date
+          Start-MpScan -ScanType CustomScan -ScanPath (Resolve-Path samples).Path
+          $hits = @(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $start.AddMinutes(-10) -or ($_.Resources -join ' ') -like '*samples*' })
+          if ($hits.Count) { $hits | Format-List; throw 'Defender detection: distribution blocked' }
+          foreach ($file in $files) { if (-not (Test-Path $file.FullName)) { throw 'Artifact missing after scan' } }
+          Write-Host 'No detection reported. Candidate remains for security review only; not a publication approval.'

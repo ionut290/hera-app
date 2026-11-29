@@ -215,7 +215,7 @@
     const ids = [person?.linkedUserId].map(compact).filter(Boolean);
     const emails = [person?.email, person?.emailAccessoApp, person?.linkedUserEmail]
       .map(normalizeEmail).filter(Boolean);
-    return (current.uid && ids.includes(current.uid)) || (current.email && emails.includes(current.email));
+    return Boolean(person && ((current.uid && ids.includes(current.uid)) || (current.emailVerified === true && current.email && emails.includes(current.email))));
   }
 
   function formatDate(value) {

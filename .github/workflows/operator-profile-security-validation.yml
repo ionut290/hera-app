@@ -1,0 +1,40 @@
+name: Operator profile security validation
+on:
+  push:
+    branches:
+      - security/operator-profile-consolidation
+    paths:
+      - ".github/workflows/operator-profile-security-validation.yml"
+      - "scripts/check-operator-profile-privacy.cjs"
+      - "squad-operator-profile.js"
+      - "header-menu-runtime.js"
+      - "sw.js"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/security/operator-profile-consolidation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Validate source and privacy regression tests
+        run: |
+          node --check squad-operator-profile.js
+          node --check header-menu-runtime.js
+          node --check sw.js
+          node scripts/check-operator-profile-privacy.cjs
+          node scripts/check-header-loader-dedupe.js
+      - name: Validate original native package contents without signing or publishing
+        run: |
+          node scripts/prepare-capacitor-web.js
+          test -s www/squad-operator-profile.js
+          test ! -e www/operator-profile-feature.js
+          test -s www/piano-neve/index.html
+          test -s www/salatura-strada-integration.js
+          grep -q 'hera-app-6cd2b' www/firebase-config.js

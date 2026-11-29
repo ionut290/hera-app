@@ -168,11 +168,8 @@
       if (byEmail) return normalizedUser(byEmail);
     }
 
-    const byName = users.map(normalizedUser).filter(Boolean)
-      .map((user) => ({ user, score: matchNameScore(clickedName, user.displayName) }))
-      .filter((item) => item.score >= 96)
-      .sort((a, b) => b.score - a.score);
-    return byName.length === 1 ? byName[0].user : null;
+    // Never associate a personnel record with an account by name alone.
+    return null;
   }
 
   function currentAuthProfile(person, clickedName) {
@@ -182,8 +179,7 @@
     const linkedUid = compact(person?.linkedUserId);
     const emails = [person?.email, person?.emailAccessoApp, person?.linkedUserEmail].map(normalizeEmail).filter(Boolean);
     const isMatch = (linkedUid && linkedUid === profile.uid)
-      || (profile.email && emails.includes(profile.email))
-      || matchNameScore(clickedName, profile.displayName) >= 96;
+      || (profile.email && emails.includes(profile.email));
     return isMatch ? profile : null;
   }
 
@@ -216,8 +212,8 @@
     if (typeof currentUser === "undefined" || !currentUser) return false;
     const current = normalizedUser(currentUser);
     if (!current) return false;
-    const ids = [person?.linkedUserId, account?.uid].map(compact).filter(Boolean);
-    const emails = [person?.email, person?.emailAccessoApp, person?.linkedUserEmail, account?.email]
+    const ids = [person?.linkedUserId].map(compact).filter(Boolean);
+    const emails = [person?.email, person?.emailAccessoApp, person?.linkedUserEmail]
       .map(normalizeEmail).filter(Boolean);
     return (current.uid && ids.includes(current.uid)) || (current.email && emails.includes(current.email));
   }
@@ -324,12 +320,13 @@
       fieldMarkup("Mansione", role),
       fieldMarkup("Azienda", company),
       fieldMarkup("Squadra", firstValue(person?.squadra, person?.squadraAssegnata)),
-      fieldMarkup("Codice operatore", firstValue(person?.codiceOperatore, person?.matricola, person?.idOperatore)),
       fieldMarkup("Account Google", account?.emailVerified ? "Email verificata" : account?.providerId === "google.com" ? "Collegato" : ""),
-      fieldMarkup("Ultimo accesso", formatDateTime(account?.lastLoginAt))
+      fieldMarkup("Stato", status)
     ].filter(Boolean).join("");
 
     const privateFields = showPrivate ? [
+      fieldMarkup("Codice operatore", firstValue(person?.codiceOperatore, person?.matricola, person?.idOperatore)),
+      fieldMarkup("Ultimo accesso", formatDateTime(account?.lastLoginAt)),
       fieldMarkup("Data di nascita", formatDate(firstValue(person?.dataNascita, person?.data_nascita, person?.birthday))),
       fieldMarkup("Indirizzo", firstValue(person?.indirizzo, person?.residenza, person?.domicilio, person?.address), { type: "address", external: true }),
       fieldMarkup("Contatto emergenza", firstValue(person?.contattoEmergenza, person?.emergencyContact)),

@@ -313,6 +313,46 @@ jobs:
           unzip -t "$AAB"
           jarsigner -verify -verbose -certs "$AAB"
 
+      - name: Generate signed universal APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/varga-upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BUNDLETOOL_VERSION="1.18.3"
+          BUNDLETOOL_JAR="$RUNNER_TEMP/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          APK_SET="$RUNNER_TEMP/varga-cantieri-universal.apks"
+          APK_OUTPUT="$RUNNER_TEMP/varga-cantieri-universal.apk"
+
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
+            --output "$BUNDLETOOL_JAR"
+
+          java -jar "$BUNDLETOOL_JAR" build-apks \
+            --bundle="android/app/build/outputs/bundle/release/app-release.aab" \
+            --output="$APK_SET" \
+            --mode=universal \
+            --ks="$ANDROID_KEYSTORE_PATH" \
+            --ks-pass="pass:$ANDROID_KEYSTORE_PASSWORD" \
+            --ks-key-alias="$ANDROID_KEY_ALIAS" \
+            --key-pass="pass:$ANDROID_KEY_PASSWORD" \
+            --overwrite
+
+          unzip -p "$APK_SET" universal.apk > "$APK_OUTPUT"
+          apksigner verify --verbose "$APK_OUTPUT"
+          aapt dump badging "$APK_OUTPUT" | grep -F "package: name='it.vargacantieri.hera'"
+
+      - name: Upload installable Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VARGA-CANTIERI-APK-${{ github.run_number }}
+          path: ${{ runner.temp }}/varga-cantieri-universal.apk
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Upload official Play Store bundle
         uses: actions/upload-artifact@v4
         with:

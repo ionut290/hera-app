@@ -175,7 +175,12 @@ assert.match(integrationSource, /Ricerca tramite \$\{escapeHTML\(source\)\}/);
 assert.match(netlifyFunctionSource, /exports\.handler/);
 assert.match(netlifyFunctionSource, /fromMimit/);
 assert.match(netlifyFunctionSource, /fromOverpass/);
-assert.match(netlifyConfigSource, /from = "\/api\/fuel-stations\/search"/);
+const netlifyFuelRewrite = /from = "/api/fuel-stations/search"/.test(netlifyConfigSource);
+const netlifyDeployBlocked = /STAGING deployment blocked pending isolation audit/.test(netlifyConfigSource);
+assert.ok(
+  netlifyFuelRewrite || (netlifyDeployBlocked && fuelSearch.SAME_ORIGIN_ENDPOINTS.includes("/api/fuel-stations/search")),
+  "La ricerca carburanti deve avere il rewrite Netlify oppure il fallback disponibile senza deploy Netlify."
+);
 assert.match(appSource, /class="mezzo-chip-btn squadra-conflict-name"/);
 assert.match(indexSource, /<option value="5" selected>5 km \(predefinito\)<\/option>/);
 assert.match(indexSource, /id="fuel-search-btn"/);

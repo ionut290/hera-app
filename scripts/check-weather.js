@@ -122,7 +122,13 @@ async function run() {
   assert.ok(appAsset, "index.html deve caricare app.js con una versione cache-busting");
   assert.match(serviceWorker, /[a-z0-9-]+-shell-v\d+/i);
   assert.ok(serviceWorker.includes(`./${appAsset}`), "Il Service Worker deve precaricare la stessa versione di app.js usata da index.html");
-  assert.match(netlify, /from = "\/api\/weather"/);
+  const weatherRewriteEnabled = netlify.includes('from = "/api/weather"');
+  const netlifyDeployBlocked = /STAGING deployment blocked pending isolation audit/.test(netlify);
+  assert.ok(
+    weatherRewriteEnabled ||
+    (netlifyDeployBlocked && /WEATHER_PROXY_PUBLIC_URL/.test(app) && /exports\\.handler/.test(weatherProxy)),
+    "Il meteo deve avere il rewrite Netlify oppure il proxy pubblico disponibile quando il deploy è bloccato."
+  );
 
   console.log("Weather fallback checks passed.");
 }

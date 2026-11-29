@@ -1,4 +1,4 @@
-const CACHE_NAME = "varga-cantieri-shell-v245";
+const CACHE_NAME = "varga-cantieri-shell-v246";
 const CACHE_RESET_VERSION = "20261120-password-selfservice1";
 const APP_SHELL = [
   "./",
@@ -96,11 +96,10 @@ const APP_SHELL = [
   "./today-summary-interactions.js?v=20260731-repair1",
   "./mezzi-alimentazione-fix.js?v=20260723",
   "./today-live-hours-vehicles.js?v=20260731-codes1",
-  "./squad-operator-profile.js?v=20260731a",
-  "./operator-profile-feature.js?v=20260802-cost1",
+  "./squad-operator-profile.js?v=20261129-privacy1",
   "./personnel-training-manager.js?v=20260803a",
   "./fatto-button-immediate.js?v=20260824-fatto-oneclick1",
-  "./header-menu-runtime.js?v=20260830-map-gps-fix1",
+  "./header-menu-runtime.js?v=20261129-privacy1",
   "./firestore-presence-cost-guard.js?v=20260802a",
   "./preventivi-lazy-loader.js?v=20260801a",
   "./global-archive-sync.js?v=20260802-cost2",

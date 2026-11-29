@@ -175,7 +175,7 @@ assert.match(integrationSource, /Ricerca tramite \$\{escapeHTML\(source\)\}/);
 assert.match(netlifyFunctionSource, /exports\.handler/);
 assert.match(netlifyFunctionSource, /fromMimit/);
 assert.match(netlifyFunctionSource, /fromOverpass/);
-const netlifyFuelRewrite = /from = "/api/fuel-stations/search"/.test(netlifyConfigSource);
+const netlifyFuelRewrite = netlifyConfigSource.includes('from = "/api/fuel-stations/search"');
 const netlifyDeployBlocked = /STAGING deployment blocked pending isolation audit/.test(netlifyConfigSource);
 assert.ok(
   netlifyFuelRewrite || (netlifyDeployBlocked && fuelSearch.SAME_ORIGIN_ENDPOINTS.includes("/api/fuel-stations/search")),

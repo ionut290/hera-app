@@ -4,47 +4,21 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - main
+      - release/varga-original-android-recovery
     paths:
+      - ".github/workflows/build-android-aab.yml"
+      - "scripts/**"
       - "*.html"
       - "*.js"
       - "*.css"
-      - "*.webmanifest"
-      - "assets/**"
-      - "icons/**"
-      - "functions/**"
-      - "scripts/**"
-      - "package.json"
-      - "package-lock.json"
-      - "capacitor.config.json"
-      - "android/**"
-      - "android-resources/**"
-      - ".github/workflows/build-android-aab.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "*.html"
-      - "*.js"
-      - "*.css"
-      - "*.webmanifest"
-      - "assets/**"
-      - "icons/**"
-      - "functions/**"
-      - "scripts/**"
-      - "package.json"
-      - "package-lock.json"
-      - "capacitor.config.json"
-      - "android/**"
-      - "android-resources/**"
-      - ".github/workflows/build-android-aab.yml"
+      - "piano-neve/**"
 
 permissions:
   contents: read
 
 jobs:
   build-aab:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.ref == 'refs/heads/release/varga-original-android-recovery'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -91,6 +65,23 @@ jobs:
       - name: Prepare Capacitor web directory
         run: |
           npm run android:aab:prepare
+          node - <<'JS'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('www/index.html', 'utf8');
+          const config = fs.readFileSync('www/firebase-config.js', 'utf8');
+          const capacitor = JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));
+          assert.equal(capacitor.appId, 'it.vargacantieri.hera');
+          assert.doesNotMatch(html, /STAGING quarantine|default-src\s+'none'/i);
+          assert.match(config, /projectId:\s*["']hera-app-6cd2b["']/);
+          assert.doesNotMatch(config, /varga-cantieri-v2-staging|STAGING_KEY_NOT_CONFIGURED/);
+          assert.match(html, /salatura-strada-integration\.js/);
+          for (const asset of ['style.css','approval-access.css','app.js','approval-access.js','icons/varga-cantieri-512.png','piano-neve/index.html','piano-neve/app.js','salatura-strada-integration.js']) {
+            assert.ok(fs.statSync('www/'+asset).size > 0, asset);
+          }
+          assert.ok(!fs.existsSync('www/staging'), 'Staging files must not be packed');
+          console.log('Original Android package verified: production identity, assets and snow modules.');
+          JS
           test -s www/update-app-feature.js
           if ! grep -q 'native-android-runtime.js' www/index.html; then
             echo "index.html non carica native-android-runtime.js"
@@ -156,6 +147,9 @@ jobs:
           PY
 
           npx cap sync android
+          cmp www/index.html android/app/src/main/assets/public/index.html
+          cmp www/firebase-config.js android/app/src/main/assets/public/firebase-config.js
+          cmp www/style.css android/app/src/main/assets/public/style.css
 
           find android/app/src/main/res -type f -name "splash.png" -delete
           cp -R android-resources/res/. android/app/src/main/res/
@@ -311,7 +305,54 @@ jobs:
           AAB="android/app/build/outputs/bundle/release/app-release.aab"
           test -f "$AAB"
           unzip -t "$AAB"
+          for asset in index.html firebase-config.js style.css approval-access.js icons/varga-cantieri-512.png piano-neve/index.html salatura-strada-integration.js; do
+            unzip -p "$AAB" "base/assets/public/$asset" | cmp "www/$asset" -
+          done
           jarsigner -verify -verbose -certs "$AAB"
+
+      - name: Generate signed universal APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/varga-upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BUNDLETOOL_VERSION="1.18.3"
+          BUNDLETOOL_JAR="$RUNNER_TEMP/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          APK_SET="$RUNNER_TEMP/varga-cantieri-universal.apks"
+          APK_OUTPUT="$RUNNER_TEMP/varga-cantieri-universal.apk"
+
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar" \
+            --output "$BUNDLETOOL_JAR"
+
+          java -jar "$BUNDLETOOL_JAR" build-apks \
+            --bundle="android/app/build/outputs/bundle/release/app-release.aab" \
+            --output="$APK_SET" \
+            --mode=universal \
+            --ks="$ANDROID_KEYSTORE_PATH" \
+            --ks-pass="pass:$ANDROID_KEYSTORE_PASSWORD" \
+            --ks-key-alias="$ANDROID_KEY_ALIAS" \
+            --key-pass="pass:$ANDROID_KEY_PASSWORD" \
+            --overwrite
+
+          unzip -p "$APK_SET" universal.apk > "$APK_OUTPUT"
+          ANDROID_SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ANDROID_BUILD_TOOLS="$(find "$ANDROID_SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$ANDROID_BUILD_TOOLS/apksigner"
+          test -x "$ANDROID_BUILD_TOOLS/aapt"
+          "$ANDROID_BUILD_TOOLS/apksigner" verify --verbose "$APK_OUTPUT"
+          "$ANDROID_BUILD_TOOLS/aapt" dump badging "$APK_OUTPUT" | grep -F "package: name='it.vargacantieri.hera'"
+
+      - name: Upload installable Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: VARGA-CANTIERI-APK-${{ github.run_number }}
+          path: ${{ runner.temp }}/varga-cantieri-universal.apk
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload official Play Store bundle
         uses: actions/upload-artifact@v4

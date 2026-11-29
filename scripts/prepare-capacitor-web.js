@@ -41,6 +41,7 @@ const requiredFiles = [
   "account-privacy-controls.js",
   "approval-access.js",
   "approval-access.css",
+  "squad-operator-profile.js",
   "first-login-password.css",
   "first-login-password.js",
   "password-recovery-code.js",

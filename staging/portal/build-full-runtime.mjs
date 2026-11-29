@@ -12,7 +12,7 @@ const apiKey=live?makeStagingWebConfig(process.env.VARGA_STAGING_WEB_API_KEY).ap
 const read=p=>readFileSync(resolve(root,p),'utf8');
 const req=createRequire(import.meta.url);
 rmSync(out,{recursive:true,force:true});mkdirSync(out,{recursive:true});
-await build({root:here,configFile:false,define:{__VARGA_BUILD_MODE__:JSON.stringify(mode),__VARGA_STAGING_WEB_KEY__:JSON.stringify(apiKey)},build:{outDir:out,emptyOutDir:false,lib:{entry:resolve(here,'full-runtime-launcher.js'),name:'VargaLocalLauncher',formats:['iife'],fileName:()=> 'launcher.js'},minify:false}});
+await build({root:here,configFile:false,define:{__VARGA_BUILD_MODE__:JSON.stringify(mode),__VARGA_STAGING_WEB_KEY__:JSON.stringify(apiKey),__VARGA_SOCIAL_AUTH_READY__:JSON.stringify(live&&process.env.VARGA_V2_SOCIAL_AUTH_READY==='true')},build:{outDir:out,emptyOutDir:false,lib:{entry:resolve(here,'full-runtime-launcher.js'),name:'VargaLocalLauncher',formats:['iife'],fileName:()=> 'launcher.js'},minify:false}});
 const original=read('index.html');
 const oldCsp="default-src 'none'; base-uri 'none'; form-action 'none'";
 const newCsp="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
@@ -23,6 +23,13 @@ let html=original.replace(oldCsp,newCsp).replace(/<script\b[^>]*\bsrc=["']https:
 html=html.replace(/<script\b[^>]*\bsrc=["']https?:\/\/[^"']+["'][^>]*><\/script>/gi,'').replace(/<link\b[^>]*\bhref=["']https?:\/\/[^"']+["'][^>]*>/gi,'');
 html=html.replace(/<script\b/i,'<script src="runtime-bootstrap.js"></script>\n<script');
 if(!html.includes('runtime-bootstrap.js'))throw Error('Bootstrap missing');
+// The standalone PWA resets origin-wide caches and navigates itself on startup.
+// The embedded V2 runtime has its own verified session and no service worker;
+// running that legacy reset here can destroy the active frame during a write.
+const resetAnchor='      const PWA_EMERGENCY_CACHE_RESET_VERSION = ';
+if(html.split(resetAnchor).length!==2)throw Error('Legacy PWA reset anchor changed');
+html=html.replace(resetAnchor,()=> '      if (window.parent !== window && window.__VARGA_ISOLATED_RUNTIME_CANDIDATE__) return;\n'+resetAnchor);
+
 for(const e of readdirSync(root,{withFileTypes:true})){
  if(!e.isFile()||e.name.startsWith('apple-review-')||!['.js','.css','.webmanifest'].includes(extname(e.name))||e.name==='app.js'||e.name==='sw.js')continue;
  cpSync(resolve(root,e.name),resolve(out,e.name));

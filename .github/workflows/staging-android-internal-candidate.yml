@@ -75,3 +75,5 @@ jobs:
           path: ${{ runner.temp }}/varga-v2-output/*
           if-no-files-found: error
           retention-days: 30
+
+# Trigger a fresh Android candidate build from this staging revision.

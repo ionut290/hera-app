@@ -145,8 +145,15 @@ assert.match(serverCacheSource, /prezzo_alle_8\.csv/);
 assert.match(functionsSource, /exports\.getFuelStationsItaly/);
 assert.match(functionsSource, /exports\.refreshFuelStationsItaly/);
 assert.match(functionsSource, /pubsub\.schedule\("30 3 \* \* \*"\)/);
-assert.match(firebaseSource, /"source": "\/api\/fuel-stations-italy"/);
-assert.match(firebaseSource, /"function": "getFuelStationsItaly"/);
+const firebaseConfig = JSON.parse(firebaseSource);
+const fuelStationRewrite = firebaseConfig.hosting?.rewrites?.some((rewrite) =>
+  rewrite.source === "/api/fuel-stations-italy" && rewrite.function === "getFuelStationsItaly"
+);
+assert.ok(
+  fuelStationRewrite ||
+  (Object.keys(firebaseConfig).length === 0 && cacheSource.includes("cloudfunctions.net/getFuelStationsItaly")),
+  "Il recupero carburanti deve usare il rewrite Firebase o la funzione cloud diretta quando il rewrite è disattivato."
+);
 assert.match(swSource, /[a-z0-9-]+-shell-v\d+/i);
 assert.match(swSource, /fuel-stations-national-cache\.js/);
 assert.match(swSource, /fuel-stations-search\.js/);

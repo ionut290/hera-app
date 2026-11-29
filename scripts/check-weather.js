@@ -126,7 +126,7 @@ async function run() {
   const netlifyDeployBlocked = /STAGING deployment blocked pending isolation audit/.test(netlify);
   assert.ok(
     weatherRewriteEnabled ||
-    (netlifyDeployBlocked && /WEATHER_PROXY_PUBLIC_URL/.test(app) && /exports\\.handler/.test(weatherProxy)),
+    (netlifyDeployBlocked && /WEATHER_PROXY_PUBLIC_URL/.test(app) && /exports\.handler/.test(weatherProxy)),
     "Il meteo deve avere il rewrite Netlify oppure il proxy pubblico disponibile quando il deploy è bloccato."
   );
 

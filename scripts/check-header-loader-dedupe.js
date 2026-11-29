@@ -18,7 +18,7 @@ assert.equal(manualAppendCount, 1, "I moduli JS del menu devono passare da un so
 for (const asset of [
   "firestore-presence-cost-guard.js",
   "varga-branding.js",
-  "operator-profile-feature.js",
+  "squad-operator-profile.js",
   "global-archive-sync.js",
   "global-archive-new-commesse-fix.js",
   "preventivi-lazy-loader.js",
@@ -29,4 +29,7 @@ for (const asset of [
   assert.match(source, new RegExp(asset.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), `Modulo mancante dal bootstrap: ${asset}`);
 }
 
+assert.doesNotMatch(source, /operator-profile-feature\.js/);
+assert.match(fs.readFileSync("sw.js","utf8"), /squad-operator-profile\.js/);
+assert.doesNotMatch(fs.readFileSync("sw.js","utf8"), /operator-profile-feature\.js/);
 console.log("✅ Header/menu usa un solo loader JS con deduplicazione per src.");

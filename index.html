@@ -811,7 +811,7 @@
   <script src="administrative-calendar.js?v=20260829-admin-hours1"></script>
   <script src="mezzi-alimentazione-fix.js?v=20260804-shared1"></script>
   <script src="hours-export-range.js?v=20260619"></script>
-  <script src="header-menu-runtime.js?v=20260830-map-gps-fix1"></script>
+  <script src="header-menu-runtime.js?v=20261129-privacy1"></script>
   <script src="timbratura-ios-notifications.js?v=20261116-notifiche-ios1"></script>
   <script src="timbratura-ios-geofence.js?v=20261116-geofence-native1"></script>
   <script src="timbratura-reminders.js?v=20261116-geofence-native1"></script>
@@ -860,7 +860,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=20261120-password-selfservice1", { updateViaCache: "none" }).catch((error) => {
+        navigator.serviceWorker.register("./sw.js?v=20261129-privacy1", { updateViaCache: "none" }).catch((error) => {
           console.warn("Service Worker non registrato:", error);
         });
       });

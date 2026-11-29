@@ -54,8 +54,8 @@ jobs:
           import os, re
           path = Path("android/app/build.gradle")
           text = path.read_text(encoding="utf-8")
-          text, n1 = re.subn(r"versionCode\\s+\\d+", f"versionCode {os.environ['GITHUB_RUN_NUMBER']}", text, count=1)
-          text, n2 = re.subn(r'versionName\\s+"[^"]+"', f'versionName "2.0.{os.environ["GITHUB_RUN_NUMBER"]}"', text, count=1)
+          text, n1 = re.subn(r"versionCode\s+\d+", f"versionCode {os.environ['GITHUB_RUN_NUMBER']}", text, count=1)
+          text, n2 = re.subn(r'versionName\s+"[^"]+"', f'versionName "2.0.{os.environ["GITHUB_RUN_NUMBER"]}"', text, count=1)
           if n1 != 1 or n2 != 1:
               raise SystemExit("Impossibile assegnare la versione Android V2")
           path.write_text(text, encoding="utf-8")

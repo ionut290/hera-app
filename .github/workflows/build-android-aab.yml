@@ -7,6 +7,8 @@ on:
       - security/operator-profile-consolidation
     paths:
       - ".github/workflows/build-android-aab.yml"
+      - "sw.js"
+      - "index.html"
 
 permissions:
   contents: read
@@ -62,6 +64,7 @@ jobs:
       - name: Prepare Capacitor web directory
         run: |
           npm run android:aab:prepare
+          npm run check:app-update
           node - <<'JS'
           const fs = require('node:fs');
           const assert = require('node:assert/strict');

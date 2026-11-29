@@ -342,8 +342,12 @@ jobs:
             --overwrite
 
           unzip -p "$APK_SET" universal.apk > "$APK_OUTPUT"
-          apksigner verify --verbose "$APK_OUTPUT"
-          aapt dump badging "$APK_OUTPUT" | grep -F "package: name='it.vargacantieri.hera'"
+          ANDROID_SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ANDROID_BUILD_TOOLS="$(find "$ANDROID_SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$ANDROID_BUILD_TOOLS/apksigner"
+          test -x "$ANDROID_BUILD_TOOLS/aapt"
+          "$ANDROID_BUILD_TOOLS/apksigner" verify --verbose "$APK_OUTPUT"
+          "$ANDROID_BUILD_TOOLS/aapt" dump badging "$APK_OUTPUT" | grep -F "package: name='it.vargacantieri.hera'"
 
       - name: Upload installable Android APK
         uses: actions/upload-artifact@v4

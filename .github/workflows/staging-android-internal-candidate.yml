@@ -1,0 +1,77 @@
+name: Varga Cantieri 2.0 Android internal candidate
+on:
+  push:
+    branches: [varga-cantieri-v2-staging]
+    paths:
+      - '.github/workflows/staging-android-internal-candidate.yml'
+      - 'staging/portal/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the same private V2 web package as iOS
+        working-directory: staging/portal
+        env:
+          VARGA_STAGING_WEB_API_KEY: ${{ vars.VARGA_STAGING_WEB_API_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$VARGA_STAGING_WEB_API_KEY"
+          echo "::add-mask::$VARGA_STAGING_WEB_API_KEY"
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false --no-audit --no-fund leaflet@1.9.4
+          node build-full-runtime.mjs private-staging
+          test -s private-staging-dist/PRIVATE_STAGING_NOT_RELEASED.txt
+          test ! -e private-staging-dist/LOCAL_TEST_ONLY.txt
+      - name: Create isolated Android debug app
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/varga-v2-android"
+          cp -R staging/portal/private-staging-dist "$RUNNER_TEMP/varga-v2-android/www"
+          cd "$RUNNER_TEMP/varga-v2-android"
+          printf '%s' '{"name":"varga-v2-staging-android","version":"1.0.0","private":true}' > package.json
+          npm install --no-audit --no-fund @capacitor/cli@7.6.10 @capacitor/core@7.6.10 @capacitor/android@7.6.10
+          printf '%s' '{"appId":"it.vargacantieri.staging","appName":"Varga Cantieri 2.0","webDir":"www","server":{"androidScheme":"https","cleartext":false}}' > capacitor.config.json
+          npx cap add android
+          npx cap sync android
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, re
+          path = Path("android/app/build.gradle")
+          text = path.read_text(encoding="utf-8")
+          text, n1 = re.subn(r"versionCode\\s+\\d+", f"versionCode {os.environ['GITHUB_RUN_NUMBER']}", text, count=1)
+          text, n2 = re.subn(r'versionName\\s+"[^"]+"', f'versionName "2.0.{os.environ["GITHUB_RUN_NUMBER"]}"', text, count=1)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("Impossibile assegnare la versione Android V2")
+          path.write_text(text, encoding="utf-8")
+          PY
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          mkdir -p "$RUNNER_TEMP/varga-v2-output"
+          cp "$APK" "$RUNNER_TEMP/varga-v2-output/VARGA-CANTIERI-2.0-ANDROID-INTERNAL-${GITHUB_RUN_NUMBER}.apk"
+          cp ../www/PRIVATE_STAGING_NOT_RELEASED.txt "$RUNNER_TEMP/varga-v2-output/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VARGA-CANTIERI-2.0-ANDROID-INTERNAL-${{ github.run_number }}
+          path: ${{ runner.temp }}/varga-v2-output/*
+          if-no-files-found: error
+          retention-days: 30

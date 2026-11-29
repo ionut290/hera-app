@@ -266,23 +266,13 @@
   }
 
   function loadOperatorProfileFeature() {
-    try {
-      if (!document.querySelector('link[data-operator-profile-css]')) {
-        const css = document.createElement('link');
-        css.rel = 'stylesheet';
-        css.href = './operator-profile-feature.css?v=20260731-safe2';
-        css.dataset.operatorProfileCss = '1';
-        document.head.appendChild(css);
-      }
-      loadScriptOnce({
-        selector: 'script[data-operator-profile-js]',
-        src: './operator-profile-feature.js?v=20260731-safe2',
-        datasetKey: 'operatorProfileJs',
-        errorMessage: 'Scheda operatore non caricata: file JavaScript non disponibile.'
-      });
-    } catch (error) {
-      console.warn('Scheda operatore non caricata:', error);
-    }
+    // One profile implementation, using authorized personnel already loaded by the app.
+    loadScriptOnce({
+      selector: 'script[data-squad-operator-profile-js]',
+      src: './squad-operator-profile.js?v=20261129-privacy1',
+      datasetKey: 'squadOperatorProfileJs',
+      errorMessage: 'Scheda operatore non disponibile.'
+    });
   }
 
   function loadGlobalArchiveFeature() {

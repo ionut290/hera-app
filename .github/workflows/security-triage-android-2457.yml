@@ -1,0 +1,100 @@
+name: Security triage Android 2457
+
+on:
+  push:
+    branches:
+      - release/varga-original-android-recovery
+    paths:
+      - ".github/workflows/security-triage-android-2457.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  clamav:
+    if: github.ref == 'refs/heads/release/varga-original-android-recovery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download original build artifacts without executing them
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46247832662
+          pattern: VARGA-CANTIERI-*-2457
+          path: samples
+      - name: Verify binaries and extract the reported JavaScript
+        run: |
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile
+          root = pathlib.Path('samples')
+          entries = [
+              ('VARGA-CANTIERI-AAB-2457/app-release.aab', '09409697350169c45b85db6c3a9a0cf89d81291909b221dd76329ddc6d82ecde', 'base/assets/public/operator-profile-feature.js'),
+              ('VARGA-CANTIERI-APK-2457/varga-cantieri-universal.apk', 'ff68e14df19d8c0b9f775330205dd67be1e96e2f76b639827329f8afcc720ec9', 'assets/public/operator-profile-feature.js')
+          ]
+          for filename, digest, member in entries:
+              path = root / filename
+              assert hashlib.sha256(path.read_bytes()).hexdigest() == digest, filename
+              with zipfile.ZipFile(path) as archive:
+                  data = archive.read(member)
+                  assert hashlib.sha256(data).hexdigest() == 'a07e479287e32919fadbdf25f8a7d2181c3034d584e342567fd08f49e61f9b90'
+                  path.with_name('operator-profile-feature.js').write_bytes(data)
+          PY
+      - name: Install and update independent antivirus
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+          clamscan --version
+      - name: Scan unchanged binaries and reported module
+        run: |
+          clamscan --recursive --infected --max-filesize=100M --max-scansize=500M samples
+
+  defender:
+    if: github.ref == 'refs/heads/release/varga-original-android-recovery'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download reported build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46247832662
+          pattern: VARGA-CANTIERI-*-2457
+          path: samples
+      - name: Check and update Microsoft Defender
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $status = Get-MpComputerStatus
+          if (-not $status.AntivirusEnabled) { throw 'Defender unavailable or disabled on runner; no verdict.' }
+          Update-MpSignature
+          Get-MpComputerStatus | Select-Object AntivirusEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated
+      - name: Scan artifacts without running application code
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = (Resolve-Path samples).Path
+          $files = @(Get-ChildItem -Path $root -Recurse -File)
+          if ($files.Count -ne 2) { throw 'Missing original artifacts or remediation already occurred.' }
+          $expected = @{
+            'app-release.aab' = '09409697350169c45b85db6c3a9a0cf89d81291909b221dd76329ddc6d82ecde'
+            'varga-cantieri-universal.apk' = 'ff68e14df19d8c0b9f775330205dd67be1e96e2f76b639827329f8afcc720ec9'
+          }
+          foreach ($file in $files) {
+            if ((Get-FileHash $file.FullName -Algorithm SHA256).Hash -ne $expected[$file.Name]) { throw 'Artifact mismatch.' }
+          }
+          $started = Get-Date
+          Start-MpScan -ScanType CustomScan -ScanPath $root
+          $detections = @(Get-MpThreatDetection | Where-Object { $_.InitialDetectionTime -ge $started.AddMinutes(-2) -or ($_.Resources -join ' ') -like "*samples*" })
+          if ($detections.Count -gt 0) {
+            $detections | Select-Object ThreatID, InitialDetectionTime, ActionSuccess, Resources | Format-List
+            throw 'Defender reported a detection; release remains blocked.'
+          }
+          foreach ($file in $files) {
+            if (-not (Test-Path $file.FullName)) { throw 'Artifact missing after scan; release remains blocked.' }
+          }
+          Write-Host 'No detection reported in this scan. This alone does not establish safety.'

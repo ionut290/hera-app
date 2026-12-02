@@ -5,6 +5,8 @@ import {build} from 'vite';
 import {createRequire} from 'node:module';
 import {buildIntegratedRuntimeCandidate} from '../original-runtime-source.mjs';
 import {makeStagingWebConfig} from '../firebase-runtime-provider.mjs';
+import {extractOriginalPreview} from '../generate-original-preview.mjs';
+import {buildOriginalPreviewFrame} from './src/original-preview-frame.mjs';
 const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../..'),mode=process.argv[2]||'local-emulator';
 if(!['local-emulator','private-staging'].includes(mode))throw Error('Unapproved build mode');
 const live=mode==='private-staging',out=resolve(here,live?'private-staging-dist':'full-runtime-dist');
@@ -45,6 +47,7 @@ if(live)entryHtml=entryHtml.replace('http://127.0.0.1:9099 http://127.0.0.1:8080
 writeFileSync(resolve(out,'index.html'),entryHtml);
 writeFileSync(resolve(out,'original.html'),html);
 writeFileSync(resolve(out,'app.js'),buildIntegratedRuntimeCandidate(read('app.js')));
+writeFileSync(resolve(out,'demo.html'),buildOriginalPreviewFrame(extractOriginalPreview(),'admin'));
 cpSync(resolve(here,'full-runtime-bootstrap.js'),resolve(out,'runtime-bootstrap.js'));
 writeFileSync(resolve(out,live?'PRIVATE_STAGING_NOT_RELEASED.txt':'LOCAL_TEST_ONLY.txt'),live?'Private staging login candidate. Operational runtime disabled. No public deployment, signing or TestFlight upload authorized.\n':'Local emulator candidate. No production, public deployment, signing or TestFlight upload authorized.\n');
 console.log('FULL ORIGINAL RUNTIME PACKAGE: '+readdirSync(out).length+' top-level assets, launcher and original source.');

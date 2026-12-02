@@ -41,7 +41,8 @@ function validOperatorApproval(uid) {
   && before.limits.operatori is int && before.usage.operatori < before.limits.operatori
   && after.usage.operatori == before.usage.operatori + 1
   && after.lastOperatorUid == uid
-  && req.status == 'pending' && approved.status == 'accepted';
+  && req.status == 'pending' && approved.status == 'accepted'
+  && approved.accessMode in ['demo','content'];
 }
 function validOperatorCounter() {
  let uid = request.resource.data.lastOperatorUid;
@@ -52,6 +53,7 @@ function validOperatorCounter() {
   && !exists(/databases/$(database)/documents/tenants/$(tenantId)/members/$(uid))
   && !exists(/databases/$(database)/documents/users/$(uid)/memberships/$(tenantId))
   && getAfter(/databases/$(database)/documents/tenants/$(tenantId)/members/$(uid)).data.role == 'employee'
+  && getAfter(/databases/$(database)/documents/tenants/$(tenantId)/members/$(uid)).data.accessMode in ['demo','content']
   && getAfter(/databases/$(database)/documents/users/$(uid)/memberships/$(tenantId)).data.role == 'employee';
 }
 allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usage','lastOperatorUid']) && validOperatorCounter();
@@ -70,7 +72,9 @@ match /members/{uid} {
   && request.resource.data.uid == uid
   && request.resource.data.role == 'employee'
   && request.resource.data.status == 'active'
-  && request.resource.data.demo == true;
+  && request.resource.data.demo == true
+  && request.resource.data.accessMode in ['demo','content']
+  && request.resource.data.accessMode == getAfter(/databases/$(database)/documents/users/$(uid)/memberships/$(tenantId)).data.accessMode;
 }
 match /joinRequests/{uid} {
  allow create: if eligible()
@@ -89,8 +93,8 @@ match /joinRequests/{uid} {
  allow update: if companyAdmin(tenantId) && planWritable(tenantId)
   && resource.data.status == 'pending'
   && request.resource.data.uid == resource.data.uid
-  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
-  && (request.resource.data.status == 'rejected' || (request.resource.data.status == 'accepted' && validOperatorApproval(uid)))
+  && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','accessMode','reviewedAt','reviewedBy'])
+  && (request.resource.data.status == 'rejected' || (request.resource.data.status == 'accepted' && request.resource.data.accessMode in ['demo','content'] && validOperatorApproval(uid)))
   && request.resource.data.reviewedBy == request.auth.uid
   && request.resource.data.reviewedAt == request.time;
  allow delete: if false;

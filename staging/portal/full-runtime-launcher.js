@@ -43,6 +43,11 @@ const view=Object.freeze({projectId:session.projectId,session:session.session,au
 prepared=Object.freeze({session:view,namespace,apiKey});
  replaceRuntimeFrame('original.html');$('company-return').hidden=false;document.body.classList.add('company-runtime');
 }
+function presentDemo(){
+ revision++;prepared=null;entry.leave();
+ replaceRuntimeFrame('demo.html');$('company-return').hidden=false;document.body.classList.add('company-runtime');
+ status('Modalità dimostrativa: stai visualizzando esclusivamente dati fittizi.');
+}
 // This is a local testing bridge, not a security boundary. The emulator rules are mandatory.
 Object.defineProperty(window,'__vargaCompanyDocumentsEnabled',{value:()=>!isLive&&prepared?.session.isActive()===true,writable:false,configurable:false});
 Object.defineProperty(window,'__vargaOpenCompanyDocuments',{value:(plant=null)=>{if(isLive||!prepared?.session.isActive())return false;documentPanel?.close();const session=prepared.session;documentPanel=createCompanyDocuments({host:$('company-documents'),auth,tenantId:session.session.context.tenantId,plant,isActive:()=>prepared?.session===session&&session.isActive()});return true;},writable:false,configurable:false});
@@ -121,11 +126,13 @@ async function showCompanyAdmin(tenantId,tenantData){
    const title=document.createElement('strong');title.textContent=data.displayName||data.email||item.id;
    const mail=document.createElement('span');mail.textContent=data.email||'';
    const actions=document.createElement('div');actions.className='request-actions';
-   const accept=document.createElement('button');accept.textContent='Accetta';
+   const acceptDemo=document.createElement('button');acceptDemo.textContent='Accetta demo';acceptDemo.title='Funzioni dimostrative con dati fittizi';
+   const acceptContent=document.createElement('button');acceptContent.textContent='Accetta contenuti';acceptContent.title='Accesso ai contenuti aziendali autorizzati';
    const reject=document.createElement('button');reject.textContent='Rifiuta';
-   accept.onclick=async()=>{accept.disabled=reject.disabled=true;try{if(auth.currentUser?.uid!==adminUid)throw Error('SESSION_CHANGED');const now=statics.FieldValue.serverTimestamp(),batch=db.batch();batch.update(db.doc('tenants/'+tenantId),{'usage.operatori':statics.FieldValue.increment(1),lastOperatorUid:item.id});batch.set(db.doc('tenants/'+tenantId+'/members/'+item.id),{uid:item.id,email:data.email||'',displayName:data.displayName||data.email||'Utente',role:'employee',status:'active',demo:true,createdAt:now});batch.set(db.doc('users/'+item.id+'/memberships/'+tenantId),{tenantId,role:'employee',status:'active',demo:true,createdAt:now});batch.update(item.ref,{status:'accepted',reviewedAt:now,reviewedBy:auth.currentUser.uid});await batch.commit();await showCompanyAdmin(tenantId,tenantData);}catch(err){feedback.textContent=err.code==='permission-denied'?'Accettazione non consentita: verifica il limite degli operatori o chiedi lo sblocco al Super Admin.':'Accettazione non riuscita: '+(err.code||err.message);accept.disabled=reject.disabled=false;}};
-   reject.onclick=async()=>{reject.disabled=accept.disabled=true;try{await item.ref.update({status:'rejected',reviewedAt:statics.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});await showCompanyAdmin(tenantId,tenantData);}catch(err){feedback.textContent='Rifiuto non riuscito: '+(err.code||err.message);accept.disabled=reject.disabled=false;}};
-   actions.append(accept,reject);card.append(title,mail,actions);list.append(card);
+   const approve=async(mode)=>{acceptDemo.disabled=acceptContent.disabled=reject.disabled=true;try{if(auth.currentUser?.uid!==adminUid)throw Error('SESSION_CHANGED');const now=statics.FieldValue.serverTimestamp(),batch=db.batch();batch.update(db.doc('tenants/'+tenantId),{'usage.operatori':statics.FieldValue.increment(1),lastOperatorUid:item.id});batch.set(db.doc('tenants/'+tenantId+'/members/'+item.id),{uid:item.id,email:data.email||'',displayName:data.displayName||data.email||'Utente',role:'employee',status:'active',demo:true,accessMode:mode,createdAt:now});batch.set(db.doc('users/'+item.id+'/memberships/'+tenantId),{tenantId,role:'employee',status:'active',demo:true,accessMode:mode,createdAt:now});batch.update(item.ref,{status:'accepted',accessMode:mode,reviewedAt:now,reviewedBy:auth.currentUser.uid});await batch.commit();await showCompanyAdmin(tenantId,tenantData);}catch(err){feedback.textContent=err.code==='permission-denied'?'Accettazione non consentita: verifica il limite degli operatori o chiedi lo sblocco al Super Admin.':'Accettazione non riuscita: '+(err.code||err.message);acceptDemo.disabled=acceptContent.disabled=reject.disabled=false;}};
+   acceptDemo.onclick=()=>approve('demo');acceptContent.onclick=()=>approve('content');
+   reject.onclick=async()=>{reject.disabled=acceptDemo.disabled=acceptContent.disabled=true;try{await item.ref.update({status:'rejected',reviewedAt:statics.FieldValue.serverTimestamp(),reviewedBy:auth.currentUser.uid});await showCompanyAdmin(tenantId,tenantData);}catch(err){feedback.textContent='Rifiuto non riuscito: '+(err.code||err.message);acceptDemo.disabled=acceptContent.disabled=reject.disabled=false;}};
+   actions.append(acceptDemo,acceptContent,reject);card.append(title,mail,actions);list.append(card);
   }
  }catch(err){feedback.textContent='Richieste non disponibili: '+(err.code||err.message);}
 }
@@ -182,9 +189,9 @@ async function refreshAccount(user){
    try{tenant=await db.doc('tenants/'+item.id).get({source:'server'});}catch(err){if(err.code==='permission-denied'||err.code==='firestore/permission-denied')continue;throw err;}
    if(request!==revision)return;
    if(!tenant.exists||tenant.data().demo!==true||tenant.data().status!=='active')continue;
-   companyCount++;const button=document.createElement('button');const t=tenant.data();
-   button.textContent=(t.name||item.id)+' · '+subscriptionLabel(t);button.dataset.tenant=item.id;
-   button.onclick=async()=>{closeRuntime();const attempt=revision;status('Verifica azienda…');try{const session=await entry.enter(item.id);if(attempt!==revision)return;const approval=await session.approval.verify(auth.currentUser);if(!approval.allowed||attempt!==revision)throw Error('Accesso non autorizzato');if(isLive){present(session);status('Azienda caricata: '+session.session.company.name+' — '+session.session.context.role+'.');return;}present(session);status('Azienda locale: '+session.session.company.name);}catch(err){if(attempt===revision){closeRuntime();status('Accesso aziendale non disponibile.');}}};
+   companyCount++;const button=document.createElement('button');const t=tenant.data();const accessMode=item.data().accessMode||'content';
+   button.textContent=(t.name||item.id)+' · '+(accessMode==='demo'?'Modalità dimostrativa':'Contenuti aziendali');button.dataset.tenant=item.id;
+   button.onclick=async()=>{if(accessMode==='demo'){presentDemo();return;}closeRuntime();const attempt=revision;status('Verifica azienda…');try{const session=await entry.enter(item.id);if(attempt!==revision)return;const approval=await session.approval.verify(auth.currentUser);if(!approval.allowed||attempt!==revision)throw Error('Accesso non autorizzato');if(isLive){present(session);status('Azienda caricata: '+session.session.company.name+' — '+session.session.context.role+'.');return;}present(session);status('Azienda locale: '+session.session.company.name);}catch(err){if(attempt===revision){closeRuntime();status('Accesso aziendale non disponibile.');}}};
    companyList.append(button);if(item.data().role==='admin'){const manage=document.createElement('button');manage.textContent='Gestisci codice e richieste';manage.onclick=e=>{e.stopPropagation();showCompanyAdmin(item.id,tenant.data());};companyList.append(manage);if(['trial','full'].includes(t.plan)&&t.ownerUid===user.uid){
     const billing=document.createElement('section');billing.className='trial-box';
     const title=document.createElement('strong');title.textContent='Abbonamento aziendale';billing.append(title);

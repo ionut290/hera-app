@@ -49,15 +49,17 @@ service cloud.firestore {
     && getAfter(/databases/$(database)/documents/tenants/$(tenantId)).data.usage.operatori == get(/databases/$(database)/documents/tenants/$(tenantId)).data.usage.operatori + 1
     && getAfter(/databases/$(database)/documents/tenants/$(tenantId)/members/$(uid)).data.role == 'employee'
     && getAfter(/databases/$(database)/documents/tenants/$(tenantId)/members/$(uid)).data.status == 'active'
+    && getAfter(/databases/$(database)/documents/tenants/$(tenantId)/members/$(uid)).data.accessMode in ['demo','content']
     && request.resource.data.tenantId == tenantId
     && request.resource.data.role == 'employee'
     && request.resource.data.status == 'active'
-    && request.resource.data.demo == true;
+    && request.resource.data.demo == true
+    && request.resource.data.accessMode == getAfter(/databases/$(database)/documents/tenants/$(tenantId)/members/$(uid)).data.accessMode;
  }
  match /tenants/{tenantId} {
-  allow get: if canReadDemoCommesse();
+  allow get: if activeMember(tenantId);
   match /members/{uid} {
-   allow get: if eligible() && request.auth.uid==uid && canReadDemoCommesse();
+   allow get: if eligible() && request.auth.uid==uid && activeMember(tenantId);
   }
  // VERDE_FRAGMENT
  }

@@ -11,6 +11,7 @@ match /{verdeCollection}/{documentId} {
   && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.status == 'active'
   && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.tenantId == tenantId
   && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.role == get(/databases/$(database)/documents/tenants/$(tenantId)/members/$(request.auth.uid)).data.role
-  && get(/databases/$(database)/documents/tenants/$(tenantId)).data.demo == true;
+  && get(/databases/$(database)/documents/tenants/$(tenantId)).data.demo == true
+  && get(/databases/$(database)/documents/tenants/$(tenantId)/members/$(request.auth.uid)).data.get('accessMode','content') == 'content';
   allow create, update, delete: if false;
 }

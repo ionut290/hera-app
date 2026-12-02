@@ -6,8 +6,9 @@ export function resolveTenantContext({ uid, claims, tenantId, tenant, member, me
   if (tenant?.demo !== true || tenant?.status !== "active") return null;
   if (member?.status !== "active" || membership?.status !== "active") return null;
   if (membership?.tenantId !== tenantId || member.role !== membership.role) return null;
+  if (membership?.accessMode && membership.accessMode !== 'content') return null;
   if (!["admin", "supervisor", "employee"].includes(member.role)) return null;
-  return Object.freeze({ uid, tenantId, role: member.role, superAdmin: claims.superAdmin === true });
+  return Object.freeze({ uid, tenantId, role: member.role, accessMode: 'content', superAdmin: claims.superAdmin === true });
 }
 export function tenantCollectionPath(context, collectionName) {
   if (!context || !/^[a-z0-9-]{3,64}$/.test(context.tenantId)) throw new Error("Tenant context required");

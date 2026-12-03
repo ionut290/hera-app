@@ -285,12 +285,13 @@ jobs:
               runtime["storageBucket"] = storage_bucket
           bundle = Path("www/firebase-config.js")
           source = bundle.read_text(encoding="utf-8")
-          prefix = "window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze(" + json.dumps(runtime, separators=(",", ":")) + ");\\n"
+          prefix = "window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze(" + json.dumps(runtime, separators=(",", ":")) + ");\n"
           if not source.startswith("window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze({"):
               bundle.write_text(prefix + source, encoding="utf-8")
           else:
               raise SystemExit("www/firebase-config.js already contains a runtime Firebase config")
           PY
+          node --check www/firebase-config.js
           npx cap sync ios
           grep -F '__VARGA_STAGING_FIREBASE_CONFIG__' www/firebase-config.js
           grep -F 'projectId' www/firebase-config.js

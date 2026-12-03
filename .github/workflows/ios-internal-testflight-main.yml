@@ -271,7 +271,7 @@ jobs:
               raise SystemExit("Registered Firebase plist does not contain a valid Web API key")
           bundle = Path("www/firebase-config.js")
           source = bundle.read_text(encoding="utf-8")
-          prefix = "window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze({apiKey: " + json.dumps(api_key) + "});\\n"
+          prefix = "window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze({apiKey: " + json.dumps(api_key) + "});\n"
           if not source.startswith("window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze({"):
               bundle.write_text(prefix + source, encoding="utf-8")
           else:

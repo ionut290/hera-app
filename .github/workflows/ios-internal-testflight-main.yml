@@ -258,6 +258,27 @@ jobs:
           python3 scripts/configure-ios-firebase.py
           ruby scripts/register-ios-firebase-plist.rb
           test -s ios/App/App/GoogleService-Info.plist
+          # firebase-config.js is intentionally placeholder-only in the repository.
+          # For the signed native candidate, inject only the public Firebase Web API
+          # key from the already-validated registered plist into the temporary www
+          # bundle, then sync it into the iOS app. No private credential is exposed.
+          python3 - <<'PY'
+          import json, plistlib
+          from pathlib import Path
+          plist = plistlib.loads(Path("ios/App/App/GoogleService-Info.plist").read_bytes())
+          api_key = str(plist.get("API_KEY") or "").strip()
+          if not api_key or api_key == "STAGING_KEY_NOT_CONFIGURED":
+              raise SystemExit("Registered Firebase plist does not contain a valid Web API key")
+          bundle = Path("www/firebase-config.js")
+          source = bundle.read_text(encoding="utf-8")
+          prefix = "window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze({apiKey: " + json.dumps(api_key) + "});\\n"
+          if not source.startswith("window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze({"):
+              bundle.write_text(prefix + source, encoding="utf-8")
+          else:
+              raise SystemExit("www/firebase-config.js already contains a runtime Firebase key")
+          PY
+          npx cap sync ios
+          grep -F '__VARGA_STAGING_FIREBASE_CONFIG__' www/firebase-config.js
 
       - name: Install and validate App Store distribution assets in temporary keychain
         shell: bash

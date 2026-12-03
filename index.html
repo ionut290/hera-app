@@ -22,8 +22,8 @@
   <meta name="theme-color" content="#111214">
   <script>
     (() => {
-      const PWA_EMERGENCY_CACHE_RESET_VERSION = "20260902-verde-levato2";
-      const ANDROID_EMERGENCY_CACHE_RESET_VERSION = "20260812-android1";
+      const PWA_EMERGENCY_CACHE_RESET_VERSION = "20261203-auth-firebase2";
+      const ANDROID_EMERGENCY_CACHE_RESET_VERSION = "20261203-auth-firebase2";
       const PWA_EMERGENCY_CACHE_RESET_KEY = "heraPwaCacheResetVersion";
       const url = new URL(window.location.href);
       const isNativeAndroid = Boolean(
@@ -768,7 +768,7 @@
   <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-messaging-compat.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="heavy-libs-lazy-loader.js?v=20260815a"></script>
-  <script src="firebase-config.js?v=20260830-firestore-read-fix2"></script>
+  <script src="firebase-config.js?v=20261203-auth-firebase2"></script>
   <script src="android-prelogin-permission-gate.js?v=20261121-android-login-privacy1"></script>
   <script src="native-android-runtime.js?v=20260726-fatto1"></script>
   <script src="notification-center.js?v=20260830-firestore-read-fix1"></script>
@@ -863,7 +863,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=20261120-password-selfservice1", { updateViaCache: "none" }).catch((error) => {
+        navigator.serviceWorker.register("./sw.js?v=20261203-auth-firebase2", { updateViaCache: "none" }).catch((error) => {
           console.warn("Service Worker non registrato:", error);
         });
       });

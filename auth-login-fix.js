@@ -69,7 +69,7 @@
       return true;
     }
 
-    if (!authResolved) {
+    if (!authResolved && !window.__heraStartupLoginFailsafeUsed) {
       applyGateHidden(true);
       return false;
     }

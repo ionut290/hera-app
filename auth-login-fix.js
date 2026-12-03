@@ -69,7 +69,12 @@
       return true;
     }
 
-    if (!authResolved && !window.__heraStartupLoginFailsafeUsed) {
+    if (window.__heraStartupLoginFailsafeUsed) {
+      applyGateHidden(false);
+      return false;
+    }
+
+    if (!authResolved) {
       applyGateHidden(true);
       return false;
     }

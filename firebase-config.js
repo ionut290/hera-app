@@ -3,10 +3,11 @@
 const stagingFirebaseConfig = window.__VARGA_STAGING_FIREBASE_CONFIG__;
 window.firebaseConfig = Object.freeze({
   apiKey: typeof stagingFirebaseConfig?.apiKey === "string" ? stagingFirebaseConfig.apiKey : "STAGING_KEY_NOT_CONFIGURED",
-  authDomain: "varga-cantieri-v2-staging.firebaseapp.com",
-  projectId: "varga-cantieri-v2-staging",
-  messagingSenderId: "394791335182",
-  appId: "1:394791335182:web:6c31c93ac34e64c881935f"
+  authDomain: typeof stagingFirebaseConfig?.authDomain === "string" ? stagingFirebaseConfig.authDomain : "varga-cantieri-v2-staging.firebaseapp.com",
+  projectId: typeof stagingFirebaseConfig?.projectId === "string" ? stagingFirebaseConfig.projectId : "varga-cantieri-v2-staging",
+  storageBucket: typeof stagingFirebaseConfig?.storageBucket === "string" ? stagingFirebaseConfig.storageBucket : "varga-cantieri-v2-staging.firebasestorage.app",
+  messagingSenderId: typeof stagingFirebaseConfig?.messagingSenderId === "string" ? stagingFirebaseConfig.messagingSenderId : "394791335182",
+  appId: typeof stagingFirebaseConfig?.appId === "string" ? stagingFirebaseConfig.appId : "1:394791335182:web:6c31c93ac34e64c881935f"
 });
 
 function recoverAbandonedFirestoreDiagnosticListeners() {

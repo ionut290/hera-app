@@ -10,6 +10,27 @@ window.firebaseConfig = Object.freeze({
   appId: typeof stagingFirebaseConfig?.appId === "string" ? stagingFirebaseConfig.appId : "1:394791335182:web:6c31c93ac34e64c881935f"
 });
 
+// Initialize the compat app as soon as the runtime config is available. This avoids
+// a startup race where the login controls render before app.js creates Firebase.
+window.__vargaFirebaseReady = false;
+window.__vargaFirebaseInitError = null;
+try {
+  const runtimeFirebaseConfig = window.firebaseConfig;
+  const hasUsableFirebaseConfig = Boolean(
+    runtimeFirebaseConfig?.apiKey
+    && runtimeFirebaseConfig.apiKey !== "STAGING_KEY_NOT_CONFIGURED"
+    && runtimeFirebaseConfig?.projectId
+    && runtimeFirebaseConfig?.appId
+  );
+  if (hasUsableFirebaseConfig && window.firebase && typeof firebase.initializeApp === "function") {
+    if (!firebase.apps?.length) firebase.initializeApp(runtimeFirebaseConfig);
+    window.__vargaFirebaseReady = Boolean(firebase.apps?.length);
+  }
+} catch (error) {
+  window.__vargaFirebaseInitError = error;
+  console.error("Firebase startup initialization failed:", error);
+}
+
 function recoverAbandonedFirestoreDiagnosticListeners() {
   const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
   const key = `varga_fs_diag_v4_${today()}`;

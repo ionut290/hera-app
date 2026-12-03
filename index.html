@@ -13,9 +13,18 @@
         const nativeIOS = location.protocol === "capacitor:"
           || Boolean(capacitor?.isNativePlatform?.() && capacitor?.getPlatform?.() === "ios");
         if (nativeIOS) document.documentElement.classList.add("varga-ios-native-safe-area");
+        return nativeIOS;
       };
-      markNativeIOS();
-      document.addEventListener("DOMContentLoaded", markNativeIOS, { once: true });
+      // Capacitor can expose its bridge after the document head has loaded.
+      // Retry briefly so the iOS safe-area class is always applied before the header is shown.
+      let nativeIOSDetected = markNativeIOS();
+      const retryNativeIOS = () => {
+        nativeIOSDetected = markNativeIOS() || nativeIOSDetected;
+        if (nativeIOSDetected) window.clearInterval(nativeIOSRetryTimer);
+      };
+      const nativeIOSRetryTimer = window.setInterval(retryNativeIOS, 100);
+      window.setTimeout(() => window.clearInterval(nativeIOSRetryTimer), 3000);
+      document.addEventListener("DOMContentLoaded", retryNativeIOS, { once: true });
     })();
   </script>
   <title>Hera App - Commesse</title>

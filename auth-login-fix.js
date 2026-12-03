@@ -459,11 +459,12 @@
       const wrapCallback = (callback) => async (user) => {
         const emailVerificationRequired = requiresEmailVerification(user);
         if (user) {
-          try {
-            await ensurePlatformProfileForAuthenticatedUser(user);
-          } catch (profileError) {
+          // Profile bootstrap is a background compatibility task. It must not
+          // block Firebase's auth observer: a slow/offline Firestore response
+          // otherwise leaves the native splash screen visible indefinitely.
+          void ensurePlatformProfileForAuthenticatedUser(user).catch((profileError) => {
             console.error("Errore preparazione profilo utente autenticato:", profileError);
-          }
+          });
         }
 
         const effectiveUser = emailVerificationRequired ? null : user;

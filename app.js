@@ -3313,7 +3313,11 @@ if (!auth || firebaseInitError) {
       const savedSession = savedStartupSession || await readPersistedSession();
       const hasSavedApproval = isPersistedApprovalValid(savedSession, user);
       if (!hasSavedApproval) {
-        const authorization = await window.HeraAccessApproval.verify(user);
+        const authorization = await withTimeout(
+          window.HeraAccessApproval.verify(user),
+          12000,
+          "Timeout verifica autorizzazione utente"
+        );
         if (!authorization.allowed) {
           stopCommesseSubscription(); stopImpiantiSubscription(); stopChatSubscription();
           stopPersonaleSubscription(); stopMezziSubscription(); stopSquadreSubscription(); stopUsersSubscription();
@@ -3325,7 +3329,11 @@ if (!auth || firebaseInitError) {
       }
       const databaseCheck = hasSavedApproval
         ? { valid: true, profile: { ...savedSession, accessApproved: true }, banned: false }
-        : await verifyPersistedSessionAgainstDatabase(user, savedSession);
+        : await withTimeout(
+            verifyPersistedSessionAgainstDatabase(user, savedSession),
+            12000,
+            "Timeout verifica profilo utente"
+          );
       if (databaseCheck.banned) {
         currentUserBanProfile = databaseCheck.profile || { email: user.email, displayName: user.displayName };
         await savePersistedSession(user, currentUserBanProfile);
@@ -3359,6 +3367,15 @@ if (!auth || firebaseInitError) {
       console.error("Errore verifica sessione salvata:", error);
       if (String(error?.code || "").startsWith("auth/")) {
         await clearPersistedSession();
+      }
+      // Never leave the native splash open and never grant access after an
+      // unresolved approval check. Existing approved sessions are handled by
+      // the fast path above; this branch is only for a failed new/unknown
+      // session check.
+      if (!isPersistedApprovalValid(savedStartupSession, user)) {
+        setAuthenticationGateState("required", "Non riesco a verificare l’accesso. Controlla la connessione e riprova.");
+        hideStartupLoading();
+        return;
       }
     }
     if (!(await requireBiometricAtStartup())) return;

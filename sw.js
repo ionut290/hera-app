@@ -1,5 +1,5 @@
-const CACHE_NAME = "varga-cantieri-shell-v245";
-const CACHE_RESET_VERSION = "20261120-password-selfservice1";
+const CACHE_NAME = "varga-cantieri-shell-v246";
+const CACHE_RESET_VERSION = "20261203-auth-firebase1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -139,7 +139,7 @@ const APP_SHELL = [
   "./squad-context-bridge.js?v=20260823-stability3",
   "./recommended-traffic-weather.js?v=20260823-stability3",
   "./street-view-cards.js?v=20261122-rotation-safe-area1",
-  "./firebase-config.js?v=20260830-firestore-read-fix2",
+  "./firebase-config.js?v=20261203-auth-firebase1",
   "./manifest.webmanifest",
   "./icons/varga-cantieri-32.png",
   "./icons/varga-cantieri-180.png",

@@ -258,27 +258,42 @@ jobs:
           python3 scripts/configure-ios-firebase.py
           ruby scripts/register-ios-firebase-plist.rb
           test -s ios/App/App/GoogleService-Info.plist
-          # firebase-config.js is intentionally placeholder-only in the repository.
-          # For the signed native candidate, inject only the public Firebase Web API
-          # key from the already-validated registered plist into the temporary www
-          # bundle, then sync it into the iOS app. No private credential is exposed.
+          # firebase-config.js is placeholder-only in the repository. For the
+          # signed native candidate, inject the public web configuration that
+          # belongs to the validated native GoogleService-Info.plist. This keeps
+          # Auth and Firestore on the same production project as the original app
+          # (the repository fallback remains staging for isolated web tests).
           python3 - <<'PY'
           import json, plistlib
           from pathlib import Path
           plist = plistlib.loads(Path("ios/App/App/GoogleService-Info.plist").read_bytes())
+          project_id = str(plist.get("PROJECT_ID") or "").strip()
           api_key = str(plist.get("API_KEY") or "").strip()
-          if not api_key or api_key == "STAGING_KEY_NOT_CONFIGURED":
-              raise SystemExit("Registered Firebase plist does not contain a valid Web API key")
+          app_id = str(plist.get("GOOGLE_APP_ID") or "").strip()
+          sender_id = str(plist.get("GCM_SENDER_ID") or "").strip()
+          storage_bucket = str(plist.get("STORAGE_BUCKET") or "").strip()
+          if not project_id or not api_key or not app_id or not sender_id:
+              raise SystemExit("Registered Firebase plist is missing the public web configuration")
+          runtime = {
+              "apiKey": api_key,
+              "authDomain": project_id + ".firebaseapp.com",
+              "projectId": project_id,
+              "messagingSenderId": sender_id,
+              "appId": app_id,
+          }
+          if storage_bucket:
+              runtime["storageBucket"] = storage_bucket
           bundle = Path("www/firebase-config.js")
           source = bundle.read_text(encoding="utf-8")
-          prefix = "window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze({apiKey: " + json.dumps(api_key) + "});\n"
+          prefix = "window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze(" + json.dumps(runtime, separators=(",", ":")) + ");\\n"
           if not source.startswith("window.__VARGA_STAGING_FIREBASE_CONFIG__ = Object.freeze({"):
               bundle.write_text(prefix + source, encoding="utf-8")
           else:
-              raise SystemExit("www/firebase-config.js already contains a runtime Firebase key")
+              raise SystemExit("www/firebase-config.js already contains a runtime Firebase config")
           PY
           npx cap sync ios
           grep -F '__VARGA_STAGING_FIREBASE_CONFIG__' www/firebase-config.js
+          grep -F 'projectId' www/firebase-config.js
 
       - name: Install and validate App Store distribution assets in temporary keychain
         shell: bash

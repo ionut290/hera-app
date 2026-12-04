@@ -69,6 +69,11 @@ final class VargaGeofenceManager: NSObject, CLLocationManagerDelegate {
         // time-sensitive delivery so the reminder is heard promptly instead
         // of being silently deferred to Notification Summary.
         var notificationOptions: UNAuthorizationOptions = [.alert, .sound, .badge]
+        if #available(iOS 12.0, *) {
+            // If Apple has granted the Critical Alerts entitlement, this also
+            // allows the reminder to sound through Silent mode and Focus.
+            notificationOptions.insert(.criticalAlert)
+        }
         if #available(iOS 15.0, *) {
             notificationOptions.insert(.timeSensitive)
         }
@@ -186,23 +191,30 @@ final class VargaGeofenceManager: NSObject, CLLocationManagerDelegate {
         defaults.set(true, forKey: keyForDay)
         defaults.set(["which": which, "time": now.timeIntervalSince1970], forKey: pendingKey)
 
-        let content = UNMutableNotificationContent()
-        content.title = which == "arrival" ? "🔔 Sei al magazzino: timbra ENTRATA" : "🔔 Sei al magazzino: timbra USCITA"
-        content.body = "Varga Cantieri ha rilevato l'ingresso nell'area GPS durante il tuo orario. Tocca per aprire e raggiungere Easy-Box."
-        content.sound = .default
-        if #available(iOS 15.0, *) {
-            content.interruptionLevel = .timeSensitive
-            content.relevanceScore = 1.0
-        }
-        content.userInfo = ["feature": "varga-timbratura", "which": which, "destination": "easy-box"]
-        content.threadIdentifier = "varga-geofence-timbratura"
-        let request = UNNotificationRequest(identifier: "varga-geofence-\(which)-\(formatter.string(from: now))",
-                                            content: content,
-                                            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false))
-        UNUserNotificationCenter.current().add(request) { error in
-            if let error = error {
-                NSLog("Varga geofence: local notification failed: %@", String(describing: error))
-                // Preserve the pending event so it can be shown on the next open.
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationSettings { settings in
+            let content = UNMutableNotificationContent()
+            content.title = which == "arrival" ? "🔔 Sei al magazzino: timbra ENTRATA" : "🔔 Sei al magazzino: timbra USCITA"
+            content.body = "Varga Cantieri ha rilevato l'ingresso nell'area GPS durante il tuo orario. Tocca per aprire e raggiungere Easy-Box."
+            if #available(iOS 12.0, *), settings.criticalAlertSetting == .enabled {
+                content.sound = .defaultCriticalSound(withAudioVolume: 1.0)
+            } else {
+                content.sound = .default
+            }
+            if #available(iOS 15.0, *) {
+                content.interruptionLevel = .timeSensitive
+                content.relevanceScore = 1.0
+            }
+            content.userInfo = ["feature": "varga-timbratura", "which": which, "destination": "easy-box"]
+            content.threadIdentifier = "varga-geofence-timbratura"
+            let request = UNNotificationRequest(identifier: "varga-geofence-\(which)-\(formatter.string(from: now))",
+                                                content: content,
+                                                trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false))
+            center.add(request) { error in
+                if let error = error {
+                    NSLog("Varga geofence: local notification failed: %@", String(describing: error))
+                    // Preserve the pending event so it can be shown on the next open.
+                }
             }
         }
     }

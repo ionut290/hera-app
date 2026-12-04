@@ -10,8 +10,16 @@
     (() => {
       const markNativeIOS = () => {
         const capacitor = window.Capacitor;
+        const userAgent = navigator.userAgent || "";
+        const isIOSDevice = /iPhone|iPad|iPod/i.test(userAgent)
+          || /iPhone|iPad|iPod/i.test(navigator.platform || "");
+        const isSafariBrowser = /Safari/i.test(userAgent)
+          && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(userAgent);
         const nativeIOS = location.protocol === "capacitor:"
-          || Boolean(capacitor?.isNativePlatform?.() && capacitor?.getPlatform?.() === "ios");
+          || Boolean(capacitor?.isNativePlatform?.() && capacitor?.getPlatform?.() === "ios")
+          // Capacitor's WKWebView may expose the bridge after the head script runs.
+          // The native iOS webview has an iOS device UA without a Safari browser token.
+          || (isIOSDevice && !isSafariBrowser);
         if (nativeIOS) document.documentElement.classList.add("varga-ios-native-safe-area");
         return nativeIOS;
       };

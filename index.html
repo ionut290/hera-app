@@ -10,8 +10,14 @@
     (() => {
       const markNativeIOS = () => {
         const capacitor = window.Capacitor;
+        const userAgent = navigator.userAgent || "";
+        const isIOSDevice = /iPhone|iPad|iPod/i.test(userAgent)
+          || /iPhone|iPad|iPod/i.test(navigator.platform || "");
         const nativeIOS = location.protocol === "capacitor:"
-          || Boolean(capacitor?.isNativePlatform?.() && capacitor?.getPlatform?.() === "ios");
+          || Boolean(capacitor?.isNativePlatform?.() && capacitor?.getPlatform?.() === "ios")
+          // Keep the header below the status bar even if the Capacitor bridge is late.
+          // The iOS app is always served from an iPhone/iPad webview.
+          || isIOSDevice;
         if (nativeIOS) document.documentElement.classList.add("varga-ios-native-safe-area");
         return nativeIOS;
       };

@@ -22,7 +22,13 @@
           document.documentElement.classList.add("varga-ios-native-safe-area");
           // Expose an explicit device class for the root layout; this avoids relying
           // only on env(safe-area-inset-top), which can be zero in WKWebView.
-          document.body?.classList.add("varga-ios-device");
+          if (document.body) {
+            document.body.classList.add("varga-ios-device");
+          } else {
+            window.addEventListener("DOMContentLoaded", () => {
+              document.body?.classList.add("varga-ios-device");
+            }, { once: true });
+          }
         }
         return nativeIOS;
       };

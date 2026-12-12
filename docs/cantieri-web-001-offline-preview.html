@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>VARGA CANTIERI Web 0.01 — Anteprima interfaccia</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef4f7;color:#18324b;font:16px system-ui,sans-serif}.side-menu{width:100%;height:100dvh;background:#f7fbff;display:grid;grid-template-rows:auto minmax(0,1fr);border-right:1px solid #ccdce8}.side-menu-header{display:flex;align-items:center;justify-content:space-between;padding:18px;background:#163653;color:white}.side-menu-header h2{margin:0}.side-menu-body{padding:16px;overflow:auto}.menu-section{display:grid;gap:7px;margin-bottom:18px}.menu-section-title{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:#567084;margin:6px 0}.btn{display:flex;gap:10px;align-items:center;min-height:44px;background:white;border:1px solid #d5e0e9;border-radius:8px;padding:10px;color:#18324b;font:inherit;text-align:left}.menu-item-icon{font-size:19px}.hidden{display:none}.side-menu-header button{display:none}.navigation-preference-setting{padding:12px;background:white;border-radius:8px}.navigation-preference-setting select{display:block;width:100%;margin-top:8px}.notice{padding:14px;background:#fff2d6;color:#60420d;font-weight:600;line-height:1.5}.layout{display:flex;align-items:stretch}.content{display:none;padding:48px;flex:1;background:#eef4f7}@media(min-width:900px){.content{display:block}.side-menu{height:100dvh;flex:none}.notice{font-size:14px}}
+</style><style id="vc-web">
+main.container {width:100%;max-width:1480px!important;box-sizing:border-box}
+#side-menu .vc-search {display:block;width:100%;box-sizing:border-box;padding:12px 14px;
+border:1px solid #9ab6cd;border-radius:10px;background:white;color:#142d44;margin-bottom:18px}
+#side-menu [data-vc-filtered] {display:none!important}
+@media(min-width:900px){
+ main.container {padding-inline:clamp(20px,3vw,54px)!important}
+ #home-page .home-top-grid {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:18px}
+ body #side-menu.side-menu, body.menu-fullscreen-open #side-menu.side-menu {width:360px!important;min-width:0!important;max-width:360px!important;right:auto!important;box-sizing:border-box!important;box-shadow:0 0 0 100vmax #10253b55}
+ #side-menu .menu-section {grid-template-columns:minmax(0,1fr);gap:7px}
+ #side-menu .menu-title-btn {flex-direction:row;justify-content:flex-start;text-align:left;min-height:48px;height:auto;white-space:normal;overflow-wrap:anywhere}
+ #side-menu .menu-title-btn:hover {outline:2px solid #168778}
+}
+</style><style>body #side-menu.side-menu{box-shadow:none}</style></head><body><div class="layout"><aside id="side-menu" class="side-menu" aria-label="Anteprima menu">
+    <div class="side-menu-header">
+      <h2>Menu</h2>
+      <button disabled id="menu-close-btn" class="btn" type="button">Chiudi</button>
+    </div>
+    <div class="side-menu-body"><p class="notice">ANTEPRIMA INTERFACCIA — nessun collegamento ai dati. Solo ricerca del menu; le funzioni operative sono disattivate.</p>
+      <section class="menu-section" aria-labelledby="menu-operativo-title">
+        <h3 id="menu-operativo-title" class="menu-section-title">Gestione operativa</h3>
+        <button disabled id="open-panel-commesse" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">📂</span>Gestione commesse</button>
+        <button disabled id="open-panel-squadre" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">👥</span>Composizione squadre</button>
+        <button disabled id="open-panel-programmazione" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🗓️</span>Programmazione</button>
+        <button disabled id="open-panel-global" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🌐</span>Global</button>
+        <button disabled id="open-hours-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🕒</span>Gestione ore</button>
+        <button disabled id="open-segnalazioni-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">⚠️</span>Segnalazioni</button>
+        <button disabled id="open-wastewater-plants-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🏭</span>Censimento depuratori</button>
+        <button disabled id="open-tree-search-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🌳</span>Catasto alberi</button>
+        <button disabled id="open-green-areas-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🌿</span>Aree verdi</button>
+        <button disabled id="open-urban-furniture-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🪑</span>Arredo urbano</button>
+      </section>
+      <section class="menu-section" aria-labelledby="menu-personale-title">
+        <h3 id="menu-personale-title" class="menu-section-title">Personale e accessi</h3>
+        <button disabled id="open-panel-personale" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">👤</span>Personale</button>
+        <button disabled id="open-panel-mezzi" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🚜</span>Mezzi</button>
+        <button disabled id="open-panel-utenti" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🔐</span>User management <span id="pending-users-menu-badge" class="pending-users-badge hidden">0</span></button>
+        <button disabled id="open-personal-services-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">📍</span>Servizi personali</button>
+      </section>
+      <section class="menu-section" aria-labelledby="menu-comunicazione-title">
+        <h3 id="menu-comunicazione-title" class="menu-section-title">Comunicazione</h3>
+        <button disabled id="open-panel-banner" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">📢</span>Banner home</button>
+        <button disabled id="open-panel-banner-gestione" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🛠️</span>Gestione banner</button>
+        <button disabled id="open-panel-notifiche" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🔔</span>Gestione notifiche</button>
+        <button disabled id="open-panel-info-utili" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">ℹ️</span>Informazioni utili</button>
+      </section>
+      <section class="menu-section" aria-labelledby="menu-documenti-title">
+        <h3 id="menu-documenti-title" class="menu-section-title">Documenti</h3>
+        <button disabled id="open-private-docs-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">📁</span>Documenti</button>
+        <button disabled id="open-private-docs-upload-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">➕</span>Nuovo documento</button>
+        <button disabled id="open-pos-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">📄</span>POS</button>
+        <button disabled id="open-book-pdf-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">📘</span>Libro PDF</button>
+      </section>
+      <section class="menu-section" aria-labelledby="menu-strumenti-title">
+        <h3 id="menu-strumenti-title" class="menu-section-title">Altri strumenti</h3>
+        <div class="navigation-preference-setting" aria-label="Navigatore predefinito">
+          <span class="menu-item-icon" aria-hidden="true">🧭</span>
+          <label for="navigation-app-select">Navigatore predefinito</label>
+          <select disabled id="navigation-app-select" aria-label="Scegli navigatore predefinito">
+            <option value="google">Google Maps</option>
+            <option value="waze">Waze</option>
+          </select>
+        </div>
+        <button disabled id="open-gardening-assistant-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🌿</span>Assistente Giardiniere</button>
+        <button disabled id="open-equipment-assistant-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🚜</span>Assistente Mezzi e Utensili</button>
+        <button disabled id="open-howto-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">❓</span>Come si fa?</button>
+        <button disabled id="open-control-center-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">🛠️</span>Centro di controllo</button>
+        <button disabled id="install-app-btn" class="btn menu-title-btn" type="button"><span class="menu-item-icon" aria-hidden="true">📲</span>Installa app</button>
+      </section>
+    </div>
+  </aside><main class="content"><p>VARGA CANTIERI · Web 0.01</p><h1>Anteprima interfaccia desktop</h1><p>Questa pagina dimostra esclusivamente il menu e la ricerca. Nessun accesso, dato o servizio operativo è attivo.</p></main></div><script id="vc-navigation">
+(()=>{
+ const body=document.querySelector('#side-menu .side-menu-body');
+ const field=document.createElement('input');
+ field.type='search';
+ field.className='vc-search';
+ field.placeholder='Cerca nel menu';
+ field.setAttribute('aria-label',field.placeholder);
+ body.prepend(field);
+ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ function filter(){
+   const term=normalize(field.value);
+   body.querySelectorAll('.menu-section').forEach(section=>{
+     const title=normalize(section.querySelector('h3')?.textContent||'');
+     const buttons=[...section.querySelectorAll('.menu-title-btn')];
+     buttons.forEach(btn=>btn.toggleAttribute('data-vc-filtered',!normalize(title+' '+btn.textContent).includes(term)));
+     section.toggleAttribute('data-vc-filtered',buttons.length>0 && buttons.every(btn=>btn.hasAttribute('data-vc-filtered')));
+   });
+   body.scrollTop=0;
+ }
+ field.addEventListener('input',filter);
+ body.addEventListener('click',event=>{
+   if(event.target.closest('button') && field.value){field.value='';filter()}
+ });
+})();
+</script></body></html>

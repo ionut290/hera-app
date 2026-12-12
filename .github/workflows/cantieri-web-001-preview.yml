@@ -1,0 +1,67 @@
+name: Cantieri Web 0.01 - isolated preview deploy
+on:
+  push:
+    branches: [cantieri-web-001]
+    paths: ['.github/workflows/cantieri-web-001-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cantieri-web-001-preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.repository_id == '1205177044' && github.ref == 'refs/heads/cantieri-web-001'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare only the approved offline HTML
+        run: |
+          set -euo pipefail
+          src=docs/cantieri-web-001-offline-preview.html
+          test "$(git hash-object "$src")" = d12818c24a0bd8569840143d5e0fff2070a0add7
+          mkdir -p "$RUNNER_TEMP/cantieri-preview/public"
+          cp "$src" "$RUNNER_TEMP/cantieri-preview/public/index.html"
+          printf '%s\n' '{"hosting":{"site":"varga-cantieri-v2-staging","public":"public","ignore":[]}}' > "$RUNNER_TEMP/cantieri-preview/firebase.json"
+          test "$(find "$RUNNER_TEMP/cantieri-preview/public" -type f | wc -l)" -eq 1
+          grep -q "connect-src 'none'" "$RUNNER_TEMP/cantieri-preview/public/index.html"
+      - name: Install Firebase CLI before authentication
+        run: npm install --prefix "$RUNNER_TEMP/cantieri-cli" --no-audit --no-fund firebase-tools@14.27.0
+      - name: Authenticate to staging only (keyless)
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: varga-cantieri-v2-staging
+          workload_identity_provider: projects/394791335182/locations/global/workloadIdentityPools/cantieri-web-preview/providers/github
+          service_account: cantieri-web-preview@varga-cantieri-v2-staging.iam.gserviceaccount.com
+      - name: Deploy only the seven-day preview channel
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/cantieri-preview"
+          CLI="$RUNNER_TEMP/cantieri-cli/node_modules/.bin/firebase"
+          "$CLI" hosting:channel:deploy cantieri-web-001 --expires 7d --project varga-cantieri-v2-staging --config firebase.json --non-interactive --json > "$RUNNER_TEMP/cantieri-deploy.json"
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          data=json.loads(Path(os.environ['RUNNER_TEMP'],'cantieri-deploy.json').read_text())
+          assert data.get('status')=='success', 'Deployment did not report success'
+          urls=set(re.findall(r'https://varga-cantieri-v2-staging--cantieri-web-001-[a-z0-9-]+\.web\.app',json.dumps(data)))
+          assert len(urls)==1, 'Expected exactly one staging preview URL'
+          Path(os.environ['RUNNER_TEMP'],'cantieri-preview-url.txt').write_text(urls.pop())
+          PY
+      - name: Verify published bytes and report preview URL
+        run: |
+          set -euo pipefail
+          url="$(cat "$RUNNER_TEMP/cantieri-preview-url.txt")"
+          curl --fail --silent --show-error --retry 4 --max-time 30 "$url/" -o "$RUNNER_TEMP/cantieri-preview-served.html"
+          cmp docs/cantieri-web-001-offline-preview.html "$RUNNER_TEMP/cantieri-preview-served.html"
+          printf 'CANTIERI_WEB_001_PREVIEW_OK %s\n' "$url"
+          printf '### Anteprima interfaccia Web 0.01\n\n%s\n\nScadenza: 7 giorni dal deploy. Nessun backend operativo.\n' "$url" >> "$GITHUB_STEP_SUMMARY"

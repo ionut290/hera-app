@@ -13,7 +13,7 @@ border:1px solid #9ab6cd;border-radius:10px;background:white;color:#142d44;margi
 @media(min-width:900px){
  main.container {padding-inline:clamp(20px,3vw,54px)!important}
  #home-page .home-top-grid {display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:18px}
- #side-menu.side-menu {width:360px!important;right:auto!important;box-shadow:0 0 0 100vmax #10253b55}
+ body #side-menu.side-menu, body.menu-fullscreen-open #side-menu.side-menu {width:360px!important;min-width:0!important;max-width:360px!important;right:auto!important;box-sizing:border-box!important;box-shadow:0 0 0 100vmax #10253b55}
  #side-menu .menu-section {grid-template-columns:minmax(0,1fr);gap:7px}
  #side-menu .menu-title-btn {flex-direction:row;justify-content:flex-start;text-align:left;min-height:48px;height:auto;white-space:normal;overflow-wrap:anywhere}
  #side-menu .menu-title-btn:hover {outline:2px solid #168778}

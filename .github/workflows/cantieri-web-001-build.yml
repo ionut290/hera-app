@@ -1,0 +1,108 @@
+name: VARGA CANTIERI Web 0.01 - isolated build
+on:
+  push:
+    branches: [cantieri-web-001]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cantieri-web-001-build
+  cancel-in-progress: true
+jobs:
+  build:
+    if: github.ref == 'refs/heads/cantieri-web-001'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate the Web-only entry
+        run: |
+          set -euo pipefail
+          node --check scripts/build-cantieri-web.mjs
+          node scripts/build-cantieri-web.mjs
+          test -s web.html
+          git diff --exit-code
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,existsSync} from 'node:fs';
+          import vm from 'node:vm';
+          const html=readFileSync('web.html','utf8');
+          const original=readFileSync('index.html','utf8');
+          const config=readFileSync('firebase-config.js','utf8');
+          assert.match(config,/varga-cantieri-v2-staging/);
+          assert.match(config,/STAGING_KEY_NOT_CONFIGURED/);
+          assert.equal(JSON.parse(readFileSync('firebase.json','utf8')).hosting,undefined,'Inherited hosting must stay disabled');
+          for(const marker of ['id="vc-web"','id="vc-navigation"','Cerca nel menu','width:360px!important','VARGA CANTIERI · Web 0.01']) assert.ok(html.includes(marker),marker);
+          const script=html.match(/<script id="vc-navigation">([\s\S]*?)<\/script>/);
+          assert.ok(script);
+          new vm.Script(script[1]);
+          const restored=html.replace(/<style id="vc-web">[\s\S]*?<\/style>/,'').replace(/<script id="vc-navigation">[\s\S]*?<\/script>/,'').replace('<title>VARGA CANTIERI · Web 0.01</title>',original.match(/<title>.*?<\/title>/)[0]);
+          assert.equal(restored,original,'Only Web layout, search and title may differ');
+          for(const match of html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/gi)){
+            const url=match[1].split(/[?#]/)[0];
+            if(url && !/^(?:https?:|\/\/|data:|#)/i.test(url)) assert.ok(existsSync(url.replace(/^\//,'')), 'Missing local asset '+url);
+          }
+          console.log('CANTIERI_WEB_001_BUILD_OK');
+          JS
+      - name: Install isolated browser test dependency
+        run: |
+          mkdir -p "$RUNNER_TEMP/cantieri-browser"
+          npm install --prefix "$RUNNER_TEMP/cantieri-browser" --no-audit --no-fund playwright@1.58.2
+          "$RUNNER_TEMP/cantieri-browser/node_modules/.bin/playwright" install chromium
+      - name: Test real generated menu markup offline (no application backend)
+        env:
+          VC_BROWSER: ${{ runner.temp }}/cantieri-browser/node_modules/playwright
+        run: |
+          node <<'JS'
+          const {chromium}=require(process.env.VC_BROWSER);
+          const fs=require('node:fs');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const html=fs.readFileSync('web.html','utf8');
+            const menu=html.match(/<aside id="side-menu"[\s\S]*?<\/aside>/)[0]
+              .replace('class="side-menu hidden"','class="side-menu"').replace('aria-hidden="true"','aria-hidden="false"');
+            const style=html.match(/<style id="vc-web">[\s\S]*?<\/style>/)[0];
+            const script=html.match(/<script id="vc-navigation">[\s\S]*?<\/script>/)[0];
+            const browser=await chromium.launch({headless:true});
+            try {
+              const context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});
+              await context.route('**/*',route=>route.abort());
+              const page=await context.newPage();
+              const errors=[];
+              page.on('pageerror',err=>errors.push(err.message));
+              const css=['style.css','menu-grouping.css'].map(p=>fs.readFileSync(p,'utf8')).join('\n');
+              await page.setContent('<!doctype html><meta charset="utf-8"><style>'+css+'</style>'+style+menu+script);
+              const field=page.locator('.vc-search');
+              assert.equal(await field.count(),1);
+              assert.equal(await page.locator('#side-menu').evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);
+              await field.fill('commesse');
+              assert.equal(await page.locator('#open-panel-commesse').getAttribute('data-vc-filtered'),null);
+              assert.notEqual(await page.locator('#open-panel-personale').getAttribute('data-vc-filtered'),null);
+              await field.fill('zzzznessunrisultato');
+              assert.equal(await page.locator('.menu-title-btn:not([data-vc-filtered])').count(),0);
+              await field.fill('');
+              assert.equal(await page.locator('.menu-title-btn[data-vc-filtered]').count(),0);
+              await page.setViewportSize({width:390,height:844});
+              assert.ok(await page.locator('#side-menu').evaluate(el=>el.getBoundingClientRect().width<=390));
+              assert.deepEqual(errors,[]);
+              console.log('CANTIERI_WEB_001_ISOLATED_MENU_OK');
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Archive generated entry for internal review (not a deployable app)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cantieri-web-001-entry
+          path: web.html
+          retention-days: 7
+          if-no-files-found: error
+      - name: Release gate
+        run: |
+          echo "No Firebase credentials, network backend, deployment, mobile build or production writes."
+          echo "The menu fixture is not an authenticated application acceptance test."
+          echo "Live staging is blocked until project isolation, rules and authentication are verified."

@@ -80,6 +80,8 @@ jobs:
               const field=page.locator('.vc-search');
               assert.equal(await field.count(),1);
               assert.equal(await page.locator('#side-menu').evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);
+              await page.evaluate(()=>document.body.classList.add('menu-fullscreen-open'));
+              assert.equal(await page.locator('#side-menu').evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);
               await field.fill('commesse');
               assert.equal(await page.locator('#open-panel-commesse').getAttribute('data-vc-filtered'),null);
               assert.notEqual(await page.locator('#open-panel-personale').getAttribute('data-vc-filtered'),null);

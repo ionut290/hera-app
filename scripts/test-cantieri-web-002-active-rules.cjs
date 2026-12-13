@@ -12,11 +12,11 @@ const {doc,setDoc,getDoc}=require('firebase/firestore');
    const db=c.firestore();
    await setDoc(doc(db,base),{demo:true,status:'active',plan:'trial',trialDays:30,trialStartedAt:new Date()});
    await setDoc(doc(db,base+'/members/'+uid),{role:'admin',status:'active'});
-   await setDoc(doc(db,base+'/members/'+other),{role:'employee',status:'active'});
+   await setDoc(doc(db,base+'/joinRequests/'+other),{uid:other,status:'pending',email:'employee@example.test'});
    await setDoc(doc(db,mirror),value);
   });
   const db=env.authenticatedContext(uid,{email_verified:true,email:'admin@example.test'}).firestore();
-  const read=()=>getDoc(doc(db,base+'/members/'+other));
+  const read=()=>getDoc(doc(db,base+'/joinRequests/'+other));
   await seed({tenantId:tenant,status:'active',role:'admin'});
   await assertSucceeds(read());
   for(const value of [{tenantId:tenant,status:'inactive',role:'admin'},{tenantId:'different',status:'active',role:'admin'},{tenantId:tenant,status:'active',role:'employee'}]){

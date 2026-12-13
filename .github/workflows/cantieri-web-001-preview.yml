@@ -2,7 +2,7 @@ name: Cantieri Web 0.02 - authenticated staging preview
 on:
   push:
     branches: [cantieri-web-001]
-    paths: ['.github/workflows/cantieri-web-001-preview.yml', 'scripts/test-cantieri-web-002-launcher.cjs', 'scripts/build-cantieri-web-002.mjs', 'scripts/cantieri-web-002-launcher.js']
+    paths: ['.github/workflows/cantieri-web-001-preview.yml', 'scripts/test-cantieri-web-002-launcher.cjs', 'scripts/build-cantieri-web-002.mjs', 'scripts/cantieri-web-002-launcher.js', 'scripts/test-cantieri-web-002-social.cjs']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,42 +32,63 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Reuse the successful acceptance for identical application source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          accepted=9b0d80194552e1e5ec94fc53eec121f58770866d
-          for file in scripts/build-cantieri-web.mjs scripts/build-cantieri-web-002.mjs scripts/cantieri-web-002-launcher.js scripts/test-cantieri-web-002-launcher.cjs; do
-            test "$(git -C web hash-object "$file")" = "$(git -C web rev-parse "$accepted:$file" 2>/dev/null || true)" || {
-              gh api "repos/ionut290/hera-app/contents/$file?ref=$accepted" --jq .sha > "$RUNNER_TEMP/accepted-blob"
-              test "$(git -C web hash-object "$file")" = "$(cat "$RUNNER_TEMP/accepted-blob")"
-            }
-          done
-          gh api repos/ionut290/hera-app/actions/runs/49083210596 > "$RUNNER_TEMP/accepted-run.json"
-          gh api repos/ionut290/hera-app/actions/jobs/150982674678 > "$RUNNER_TEMP/accepted-job.json"
-          python3 - <<'PY'
-          import json,os
-          from pathlib import Path
-          p=Path(os.environ['RUNNER_TEMP'])
-          run=json.loads((p/'accepted-run.json').read_text())
-          job=json.loads((p/'accepted-job.json').read_text())
-          assert run['head_sha']=='9b0d80194552e1e5ec94fc53eec121f58770866d'
-          assert run['head_branch']=='cantieri-web-001'
-          assert job['run_id']==49083210596
-          for name in ['Assemble tested original and Web-only launcher','Reconstruct audited rules for new online launcher acceptance','Test newly integrated launcher against isolated Auth and Firestore']:
-              assert any(s['name']==name and s['conclusion']=='success' for s in job['steps']),name
-          print('WEB_002_ACCEPTED_SOURCE_VERIFIED_NO_EMULATOR_RETEST')
-          PY
-      - name: Assemble accepted original source
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Assemble tested original and Web-only launcher
         working-directory: original/staging/portal
+        env:
+          VC_WEB_DESKTOP_SOURCE: ${{ github.workspace }}/web/scripts/build-cantieri-web.mjs
         run: |
           npm ci --no-audit --no-fund
-          npm install --no-save --package-lock=false --no-audit --no-fund leaflet@1.9.4
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0 leaflet@1.9.4
           node build-full-runtime.mjs
           cp ../../../web/scripts/cantieri-web-002-launcher.js web-002-launcher.js
           cp ../../../web/scripts/build-cantieri-web-002.mjs build-web-002.mjs
-          npm install --prefix "$RUNNER_TEMP/cantieri-cli" --no-audit --no-fund firebase-tools@14.27.0
+          cp ../../../web/scripts/test-cantieri-web-002-launcher.cjs test-web-002-launcher.cjs
+          cp ../../../web/scripts/test-cantieri-web-002-social.cjs test-web-002-social.cjs
+          node build-web-002.mjs test
+          npx --no-install playwright install --with-deps chromium
+      - name: Reconstruct audited rules for new online launcher acceptance
+        working-directory: original/staging
+        run: |
+          node assemble-candidate-rules.mjs
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          p=Path('candidate.rules')
+          s=p.read_bytes().decode('utf-8')
+          sha=lambda x: hashlib.sha256(x.encode('utf-8')).hexdigest()
+          assert sha(s)=='a1317be555e59140e7713f29cbe186d00bf6e32976236344dcbfc006c66ae375'
+          start=s.index(' function planWritable(tenantId)')
+          end=s.index(' // Emulator-only Super Admin management.',start)
+          block=s[start:end]
+          # Only the three additional mirror checks change semantics.
+          old="  && get(/databases/$(database)/documents/tenants/$(tenantId)/members/$(request.auth.uid)).data.status == 'active';"
+          new=old[:-1]+"\n && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.status == 'active'\n && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.tenantId == tenantId\n && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.role == 'admin';"
+          assert block.count(old)==1
+          block=block.replace(old,new)
+          lines=block.splitlines(keepends=True)
+          for i,line in enumerate(lines):
+              if line.startswith(('    (t.billing','     && t.billing','     && request.time','    (t.plan','     && t.trialDays','  && get(','    && getAfter(','    && request.resource.data.status','    && request.resource.data.createdBy')):
+                  lines[i]=' '+line.lstrip(' ')
+          active=s[:start]+''.join(lines)+s[end:]
+          active=active.removesuffix('\n')
+          print('RECONSTRUCTED_SHA256='+sha(active))
+          assert sha(active)=='c0502584cd422ff65ead87ec62b5581d02d6071783a517eacd63e9e03e7b0878', 'Exact byte match required'
+          p.write_bytes(active.encode('utf-8'))
+          print('WEB_002_ACTIVE_RULES_EXACT_MATCH')
+          PY
+      - name: Test newly integrated launcher against isolated Auth and Firestore
+        working-directory: original/staging
+        run: |
+          printf '%s' '{"name":"varga-web-002-emulator-ci","version":"1.0.0","private":true}' > package.json
+          npm install --no-save --no-audit --no-fund firebase-tools@15.34.2 firebase-admin
+          printf '%s' '{"firestore":{"rules":"candidate.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8080},"auth":{"host":"127.0.0.1","port":9099},"ui":{"enabled":false}}}' > emulator-web-002.json
+          npx --no-install firebase emulators:exec --config emulator-web-002.json --only firestore,auth --project varga-cantieri-v2-staging 'node portal/test-web-002-launcher.cjs && node portal/test-web-002-social.cjs'
+      - name: Install deployment CLI before authentication
+        run: npm install --prefix "$RUNNER_TEMP/cantieri-cli" --no-audit --no-fund firebase-tools@14.27.0
       - name: Authenticate to staging only (keyless)
         id: staging-auth
         uses: google-github-actions/auth@v3

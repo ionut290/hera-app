@@ -15,7 +15,22 @@ function checkOrigin(){
  }else if(location.hostname!=='127.0.0.1'||location.protocol!=='http:')throw Error('Local test origin required');
 }
 function msg(s){$('status').textContent=s;}
-function fail(){msg('Accesso non disponibile. Verifica le credenziali e l’appartenenza a un’azienda di staging.');}
+function fail(error){
+ const messages={
+  'auth/invalid-credential':'Email o password non valide. Se usi Google o Apple, scegli il relativo pulsante.',
+  'auth/wrong-password':'Email o password non valide.',
+  'auth/user-not-found':'Email o password non valide.',
+  'auth/popup-closed-by-user':'Accesso annullato. Puoi riprovare.',
+  'auth/cancelled-popup-request':'Accesso annullato. Puoi riprovare.',
+  'auth/popup-blocked':'Il browser ha bloccato la finestra di accesso. Consenti i popup e riprova.',
+  'auth/unauthorized-domain':'Il dominio Web non è autorizzato da Firebase.',
+  'auth/operation-not-allowed':'Il metodo di accesso non è disponibile nello staging.',
+  'auth/account-exists-with-different-credential':'Usa il metodo già associato al tuo account. Nessun collegamento automatico viene effettuato da questa app.',
+  'auth/network-request-failed':'Connessione non riuscita. Riprova.',
+  'auth/too-many-requests':'Troppi tentativi. Riprova più tardi.'
+ };
+ msg(messages[error?.code]||'Accesso non disponibile. Verifica il metodo di accesso e l’appartenenza a un’azienda di staging.');
+}
 async function start(){
  checkOrigin();
  const apiKey=live?__VC_WEB_API_KEY__:'demo-local-emulator-key';
@@ -27,7 +42,8 @@ async function start(){
   statics=Object.freeze({FieldValue:firebase.firestore.FieldValue,FieldPath:firebase.firestore.FieldPath,Timestamp:firebase.firestore.Timestamp,GeoPoint:firebase.firestore.GeoPoint});
  }else ({auth,db,statics}=await connectLocalFirebase({firebase,location}));
  const entry=createOriginalRuntimeEntry({auth,db});
- let prepared=null,revision=0;
+ let prepared=null,revision=0,authBusy=false;
+ function setBusy(busy){authBusy=busy;for(const id of ['submit','google-login','apple-login'])$(id).disabled=busy;}
  function closeFrame(){
   revision++;prepared=null;entry.leave();
   const old=$('runtime'),frame=old.cloneNode(false);frame.removeAttribute('src');frame.hidden=true;old.replaceWith(frame);
@@ -49,7 +65,7 @@ async function start(){
  }
  async function refresh(user){
   closeFrame();const seq=revision;
-  $('companies').replaceChildren();$('login').hidden=!!user;$('logout').hidden=!user;
+  $('companies').replaceChildren();$('login').hidden=!!user;$('social-login').hidden=!!user;$('logout').hidden=!user;
   if(!user){msg('Accedi con il tuo account Varga Cantieri di staging.');return;}
   msg('Verifica delle aziende autorizzate…');
   try{
@@ -87,14 +103,29 @@ async function start(){
    msg(options.length?'Seleziona un’azienda di staging.':'Nessuna azienda di staging autorizzata.');
   }catch{if(seq===revision)fail();}
  }
+ // Federated authentication is a direct browser action, not the native bridge.
+ // Firebase validates the provider credentials; the same verified membership gate
+ // is mandatory for every sign-in method. No role grants or account linking here.
+ async function social(kind){
+  if(authBusy||auth.currentUser)return;
+  setBusy(true);$('password').value='';msg('Apertura accesso '+(kind==='google'?'Google':'Apple')+'…');
+  try{
+   const provider=kind==='google'?new firebase.auth.GoogleAuthProvider():new firebase.auth.OAuthProvider('apple.com');
+   if(kind==='google')provider.setCustomParameters({prompt:'select_account'});
+   else provider.addScope('email');
+   await auth.signInWithPopup(provider);
+  }catch(error){fail(error);}finally{setBusy(false);}
+ }
+ $('google-login').onclick=()=>social('google');
+ $('apple-login').onclick=()=>social('apple');
  $('login').addEventListener('submit',async e=>{
-  e.preventDefault();$('submit').disabled=true;
+  e.preventDefault();if(authBusy||auth.currentUser)return;setBusy(true);
   const password=$('password').value;$('password').value='';msg('Accesso in corso…');
-  try{await auth.signInWithEmailAndPassword($('email').value.trim(),password);}catch{fail();}finally{$('submit').disabled=false;}
+  try{await auth.signInWithEmailAndPassword($('email').value.trim(),password);}catch(error){fail(error);}finally{setBusy(false);}
  });
  $('logout').onclick=async()=>{closeFrame();await auth.signOut();};
  $('company-return').onclick=()=>refresh(auth.currentUser);
  auth.onAuthStateChanged(refresh,fail);
- $('submit').disabled=false;
+ setBusy(false);
 }
 start().catch(()=>msg('Configurazione Web staging non disponibile.'));

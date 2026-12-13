@@ -1,5 +1,5 @@
 [build]
-  command = "echo Unified review only - deployment blocked pending verification && exit 1"
+  command = "python3 scripts/unpack-unified-preview.py"
   publish = "www"
   functions = "netlify/functions"
 
@@ -87,3 +87,8 @@
   for = "/*"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/gestionale/*"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"

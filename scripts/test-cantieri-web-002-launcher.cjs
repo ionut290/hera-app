@@ -39,8 +39,20 @@ const {chromium}=require('playwright');
   await frame.locator('#commessa-name').fill('Web 002 synthetic job');
   await frame.locator('#commessa-code').fill('WEB-002');
   await frame.locator('#commessa-form button[type=submit]').click();
-  await frame.waitForFunction(async()=>{const s=window.__VARGA_ISOLATED_RUNTIME_CANDIDATE__;return (await s.session.firestore.collection('commesse').where('nome','==','Web 002 synthetic job').get()).size===1;});
-  assert.equal((await db.collection('tenants/'+tenant+'/commesse').where('nome','==','Web 002 synthetic job').get()).size,1);
+  // A local optimistic snapshot is not a committed write. Wait for the
+  // authoritative emulator server, without re-submitting the operation.
+  const query=db.collection('tenants/'+tenant+'/commesse').where('nome','==','Web 002 synthetic job');
+  let committed=null;
+  for(let i=0;i<60;i++){
+   const snap=await query.get();
+   assert.ok(snap.size<=1,'Duplicate commessa created');
+   if(snap.size===1){committed=snap.docs[0];break;}
+   await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  assert.ok(committed,'Commessa not committed to authoritative Firestore within 15 seconds');
+  const serverRead=await frame.evaluate(async()=>{const s=window.__VARGA_ISOLATED_RUNTIME_CANDIDATE__;const q=await s.session.firestore.collection('commesse').where('nome','==','Web 002 synthetic job').get({source:'server'});return {size:q.size,id:q.docs[0]?.id};});
+  assert.deepEqual(serverRead,{size:1,id:committed.id});
+  console.log('WEB_002_COMMESSA_SERVER_COMMIT_OK');
   await page.locator('#company-return').click();await page.locator('#logout').click();
   await page.locator('#login').waitFor({state:'visible'});
   assert.equal(await page.locator('#runtime').isHidden(),true);

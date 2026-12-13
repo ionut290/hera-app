@@ -1,5 +1,5 @@
 [build]
-  command = "python3 scripts/prepare-cantieri-desktop-artifact.py"
+  command = "echo Unified review only - deployment blocked pending verification && exit 1"
   publish = "www"
   functions = "netlify/functions"
 

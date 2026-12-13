@@ -1,0 +1,51 @@
+name: Varga Gestionale unified desktop - review only
+on:
+  push:
+    branches: [varga-gestionale-unificato]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    if: github.repository_id == '1205177044' && github.ref == 'refs/heads/varga-gestionale-unificato'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: cantieri
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ionut290/VARGA-GESTIONALE
+          ref: 783c3bf896c3491e12ebbe809e17f0fe5e71a044
+          path: gestionale
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assemble verified source copies, no deployment
+        working-directory: cantieri
+        run: python3 scripts/build-varga-unified-review.py ../gestionale
+      - name: Test targeted integration only
+        working-directory: cantieri
+        run: |
+          node --test unified-portal/integration.test.cjs
+          node --check unified-review/gestionale/app-cloud.js
+          node --check unified-review/gestionale/desktop-varga-navigation.js
+          node --check unified-review/unified-cantieri-navigation.js
+          node --check unified-review/sw.js
+      - name: Verify original server and mobile code unchanged
+        working-directory: cantieri
+        run: |
+          git diff --exit-code 5de4105e2e6ea17eed024dda9aaa2a61665597e9 HEAD -- netlify/functions functions android ios app.js firebase-config.js auth-login-fix.js fatto-button-immediate.js native-android-runtime.js approval-access.js sw.js
+          echo 'UNIFIED_ORIGINAL_SOURCE_UNCHANGED'
+      - name: Save review-only candidate, not a deployment
+        uses: actions/upload-artifact@v4
+        with:
+          name: varga-gestionale-unificato-review
+          path: |
+            cantieri/unified-review/
+            cantieri/unified-review-manifest.json
+          retention-days: 7
+          if-no-files-found: error

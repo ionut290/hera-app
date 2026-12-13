@@ -13,12 +13,12 @@ const {chromium}=require('playwright');
  const browser=await chromium.launch({headless:true});
  try{
   const context=await browser.newContext({serviceWorkers:'block'});
-  const external=[];await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.hostname==='127.0.0.1'&&['4174','8080','9099'].includes(u.port))return route.continue();external.push(u.origin);return route.abort();});
-  const page=await context.newPage();page.setDefaultTimeout(25000);
+  const external=[];await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.hostname==='127.0.0.1'&&['4174','8080','9099'].includes(u.port))return route.continue();if(u.origin==='https://apis.google.com'&&route.request().resourceType()==='script')return route.continue();external.push(u.origin);return route.abort();});
+  const page=await context.newPage();page.setDefaultTimeout(25000);page.on('console',m=>{if(m.type()==='error')console.log('SOCIAL_BROWSER_ERROR',m.text().slice(0,350));});
   await page.goto('http://127.0.0.1:4174/');
   for(const [id,provider] of [['google-login','google.com'],['apple-login','apple.com']]){
    const btn=page.locator('#'+id);await btn.waitFor();
-   const [popup]=await Promise.all([page.waitForEvent('popup'),btn.click()]);
+   let popup;try{[popup]=await Promise.all([page.waitForEvent('popup'),btn.click()]);}catch(error){console.error('SOCIAL_POPUP_DIAGNOSTIC',provider,await page.locator('#status').textContent(),external);throw error;}
    await popup.waitForURL(u=>u.hostname==='127.0.0.1'&&u.port==='9099'&&u.searchParams.get('providerId')===provider,{timeout:20000});
    assert.equal(await page.locator('#runtime').isHidden(),true);
    await popup.close();

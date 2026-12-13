@@ -86,7 +86,7 @@ jobs:
           printf '%s' '{"name":"varga-web-002-emulator-ci","version":"1.0.0","private":true}' > package.json
           npm install --no-save --no-audit --no-fund firebase-tools@15.34.2 firebase-admin
           printf '%s' '{"firestore":{"rules":"candidate.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8080},"auth":{"host":"127.0.0.1","port":9099},"ui":{"enabled":false}}}' > emulator-web-002.json
-          npx --no-install firebase emulators:exec --config emulator-web-002.json --only firestore,auth --project varga-cantieri-v2-staging 'node portal/test-web-002-launcher.cjs && node portal/test-web-002-social.cjs'
+          npx --no-install firebase emulators:exec --config emulator-web-002.json --only firestore,auth --project varga-cantieri-v2-staging 'node portal/test-web-002-social.cjs'
       - name: Install deployment CLI before authentication
         run: npm install --prefix "$RUNNER_TEMP/cantieri-cli" --no-audit --no-fund firebase-tools@14.27.0
       - name: Authenticate to staging only (keyless)

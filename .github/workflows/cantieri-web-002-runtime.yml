@@ -1,0 +1,97 @@
+name: Cantieri Web 0.02 - original runtime desktop acceptance
+on:
+  push:
+    branches: [cantieri-web-001]
+    paths: ['.github/workflows/cantieri-web-002-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cantieri-web-002-runtime
+  cancel-in-progress: true
+jobs:
+  emulator:
+    if: github.repository_id == '1205177044' && github.ref == 'refs/heads/cantieri-web-001'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: web
+      - uses: actions/checkout@v4
+        with:
+          ref: bdab2f9b3179a57e2cf3f08dd79a55c75cb611ef
+          persist-credentials: false
+          path: original
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the existing integrated runtime in emulator mode
+        working-directory: original/staging/portal
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.55.0 leaflet@1.9.4
+          node build-full-runtime.mjs
+          test -s full-runtime-dist/LOCAL_TEST_ONLY.txt
+          test ! -e full-runtime-dist/PRIVATE_STAGING_NOT_RELEASED.txt
+          test ! -e full-runtime-dist/sw.js
+      - name: Apply Web-only desktop layout to generated original frame
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const source=fs.readFileSync('web/scripts/build-cantieri-web.mjs','utf8');
+          const file='original/staging/portal/full-runtime-dist/original.html';
+          const html=fs.readFileSync(file,'utf8');
+          const styles=source.match(/<style id="vc-web">[\s\S]*?<\/style>/)[0];
+          const search=source.match(/<script id="vc-navigation">[\s\S]*?<\/script>/)[0].replace(/\\\\u/g,'\\u');
+          for(const marker of ['</head>','</body>','id="side-menu"','class="side-menu-body"']) assert.equal(html.split(marker).length,2,marker);
+          assert.match(html,/connect-src 'none'/);
+          const title=html.match(/<title>.*?<\/title>/)[0];
+          const newTitle='<title>VARGA CANTIERI · Web 0.02 — collaudo locale</title>';
+          const patched=html.replace(title,newTitle).replace('</head>',styles+'</head>').replace('</body>',search+'</body>');
+          assert.equal(patched.replace(styles,'').replace(search,'').replace(newTitle,title),html);
+          fs.writeFileSync(file,patched);
+          // Extend the existing real-runtime test, not the application source.
+          const test='original/staging/portal/test-full-package-auth.cjs';
+          let js=fs.readFileSync(test,'utf8');
+          const anchor="  await trialFrame.locator('#open-panel-personale').click();";
+          assert.equal(js.split(anchor).length,2);
+          const extra=`  const webViewport=page.viewportSize();
+          await page.setViewportSize({width:1440,height:1000});
+          const webMenu=trialFrame.locator('#side-menu');
+          const webSearch=trialFrame.locator('.vc-search');
+          await webSearch.waitFor({state:'visible'});
+          assert.equal(await webMenu.evaluate(el=>Math.round(el.getBoundingClientRect().width)),360);
+          await webSearch.fill('commesse');
+          assert.equal(await trialFrame.locator('#open-panel-commesse').getAttribute('data-vc-filtered'),null);
+          assert.notEqual(await trialFrame.locator('#open-panel-personale').getAttribute('data-vc-filtered'),null);
+          await webSearch.fill('');
+          await page.setViewportSize({width:390,height:844});
+          assert.ok(await webMenu.evaluate(el=>el.getBoundingClientRect().width<=window.innerWidth+1));
+          if(webViewport) await page.setViewportSize(webViewport);
+          console.log('WEB_002_ORIGINAL_DESKTOP_MENU_OK');
+          `;
+          fs.writeFileSync(test,js.replace(anchor,extra+anchor));
+          console.log('WEB_002_ORIGINAL_RUNTIME_LAYOUT_INTEGRATED');
+          JS
+      - name: Install isolated browser and Firebase emulator
+        working-directory: original/staging/portal
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Real local Auth and Firestore acceptance of Web 0.02
+        working-directory: original/staging
+        run: |
+          printf '%s' '{"name":"varga-web-002-emulator-ci","version":"1.0.0","private":true}' > package.json
+          npm install --no-save --no-audit --no-fund firebase-tools@15.34.2 firebase-admin
+          node assemble-candidate-rules.mjs
+          printf '%s' '{"firestore":{"rules":"candidate.rules"},"storage":{"rules":"storage-candidate.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8080},"auth":{"host":"127.0.0.1","port":9099},"storage":{"host":"127.0.0.1","port":9199},"ui":{"enabled":false}}}' > emulator-package.json
+          npx --no-install firebase emulators:exec --config emulator-package.json --only firestore,auth,storage --project varga-cantieri-v2-staging 'node portal/test-full-package-auth.cjs'
+      - name: Keep public release gate closed
+        run: |
+          echo 'Web 0.02 original runtime is local emulator only; no live account, cloud database or deployment.'
+          echo 'Live staging rules and tenant boundaries must be verified before an operational online release.'

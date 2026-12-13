@@ -1,0 +1,68 @@
+name: Cantieri Web 0.02 - published rules regression
+on:
+  push:
+    branches: [cantieri-web-001]
+    paths: ['.github/workflows/cantieri-web-002-active-rules.yml','scripts/test-cantieri-web-002-active-rules.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  active-rules:
+    if: github.repository_id == '1205177044' && github.ref == 'refs/heads/cantieri-web-001'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: web
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: bdab2f9b3179a57e2cf3f08dd79a55c75cb611ef
+          path: original
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Reconstruct exact published rules from verified diff
+        working-directory: original/staging
+        run: |
+          node assemble-candidate-rules.mjs
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          p=Path('candidate.rules')
+          s=p.read_bytes().decode('utf-8')
+          sha=lambda x: hashlib.sha256(x.encode('utf-8')).hexdigest()
+          assert sha(s)=='a1317be555e59140e7713f29cbe186d00bf6e32976236344dcbfc006c66ae375'
+          start=s.index(' function planWritable(tenantId)')
+          end=s.index(' // Emulator-only Super Admin management.',start)
+          block=s[start:end]
+          # Only the three additional mirror checks change semantics.
+          old="  && get(/databases/$(database)/documents/tenants/$(tenantId)/members/$(request.auth.uid)).data.status == 'active';"
+          new=old[:-1]+"\n && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.status == 'active'\n && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.tenantId == tenantId\n && get(/databases/$(database)/documents/users/$(request.auth.uid)/memberships/$(tenantId)).data.role == 'admin';"
+          assert block.count(old)==1
+          block=block.replace(old,new)
+          lines=block.splitlines(keepends=True)
+          for i,line in enumerate(lines):
+              if line.startswith(('    (t.billing','     && t.billing','     && request.time','    (t.plan','     && t.trialDays','  && get(','    && getAfter(','    && request.resource.data.status','    && request.resource.data.createdBy')):
+                  lines[i]=' '+line.lstrip(' ')
+          active=s[:start]+''.join(lines)+s[end:]
+          active=active.removesuffix('\n')
+          print('RECONSTRUCTED_SHA256='+sha(active))
+          assert sha(active)=='c0502584cd422ff65ead87ec62b5581d02d6071783a517eacd63e9e03e7b0878', 'Exact byte match required'
+          p.write_bytes(active.encode('utf-8'))
+          print('WEB_002_ACTIVE_RULES_EXACT_MATCH')
+          PY
+      - name: Test only changed administrator membership gate
+        working-directory: original/staging
+        run: |
+          printf '%s' '{"name":"varga-web-rules-regression","version":"1.0.0","private":true}' > package.json
+          npm install --no-save --no-audit --no-fund firebase-tools@15.34.2 firebase-admin @firebase/rules-unit-testing firebase
+          cp ../../web/scripts/test-cantieri-web-002-active-rules.cjs ./test-cantieri-web-002-active-rules.cjs
+          printf '%s' '{"firestore":{"rules":"candidate.rules"},"emulators":{"firestore":{"host":"127.0.0.1","port":8080},"ui":{"enabled":false}}}' > emulator-web-rules.json
+          npx --no-install firebase emulators:exec --config emulator-web-rules.json --only firestore --project demo-cantieri-web-002 'node test-cantieri-web-002-active-rules.cjs'

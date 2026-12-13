@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/stamp-pwa-build-version.js && node scripts/prepare-capacitor-web.js && node scripts/prepare-netlify-web.cjs && node scripts/check-netlify-public-build.cjs"
+  command = "python3 scripts/prepare-cantieri-desktop-artifact.py"
   publish = "www"
   functions = "netlify/functions"
 
@@ -82,3 +82,8 @@
   for = "/google-sheet-two-way-sync.js"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

@@ -39,7 +39,7 @@ for rel in paths:
 # Check local HTML and dynamic script references. Never copy backend/admin tooling.
 gindex=(dest/'index.html').read_text()
 gapp=(dest/'app.js').read_text()
-for rel in re.findall(r'(?:src|href)=["']([^"']+)["']',gindex):
+for rel in re.findall(r"""(?:src|href)=["']([^"']+)["']""",gindex):
     u=urlsplit(rel)
     if not u.scheme and not u.netloc and u.path and not u.path.startswith('#'):
         assert (dest/u.path).is_file(), 'Missing original Gestionale asset: '+rel

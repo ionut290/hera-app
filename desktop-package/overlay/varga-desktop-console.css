@@ -1,0 +1,372 @@
+/*
+ * VARGA CANTIERI — Console desktop (sola presentazione)
+ * Revisione: 20261213-dc1
+ *
+ * Tutte le regole sono attive solo quando varga-desktop-console.js imposta
+ * html.vdc-on (desktop >= 1024px con puntatore fine e hover, utente già
+ * autenticato). Il file è caricato con media query desktop: su telefono e
+ * tablet touch non viene applicato.
+ *
+ * Non sposta né avvolge DOM originale: il menu originale (#side-menu) viene
+ * soltanto mostrato in modo persistente come barra laterale e riordinato
+ * visivamente. FATTO / WHAZZUP / FORZA / RESET non sono toccati da queste regole.
+ */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  html.vdc-on {
+    --vdc-side: 252px;
+    --vdc-top: 56px;
+    --vdc-brand-h: 164px;
+    --vdc-navy: #0f2233;
+    --vdc-navy-2: #15304a;
+    --vdc-line: rgba(255, 255, 255, 0.08);
+    --vdc-ink: #e6edf5;
+    --vdc-ink-muted: #93a7bc;
+    --vdc-accent: #22a391;
+    --vdc-surface: #f4f6f9;
+    --vdc-card-line: #dfe5ec;
+    font-size: 16px;
+  }
+
+  html.vdc-on body {
+    padding-left: var(--vdc-side) !important;
+    padding-top: var(--vdc-top) !important;
+    background: var(--vdc-surface) !important;
+    font-size: 15px;
+    line-height: 1.45;
+    min-height: 100vh;
+    box-sizing: border-box;
+  }
+
+  /* ---------- Barra laterale: intestazione con marchio e ricerca ---------- */
+  #vdc-brand { display: none; }
+  html.vdc-on #vdc-brand {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--vdc-side);
+    height: var(--vdc-brand-h);
+    box-sizing: border-box;
+    padding: 14px 14px 10px;
+    background: var(--vdc-navy);
+    color: var(--vdc-ink);
+    border-right: 1px solid var(--vdc-line);
+    z-index: 1040;
+    font-family: inherit;
+  }
+  #vdc-brand .vdc-brand-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #vdc-brand .vdc-brand-logo { width: 32px; height: 32px; border-radius: 8px; flex: 0 0 32px; background: #fff; object-fit: contain; }
+  #vdc-brand .vdc-brand-text { display: grid; line-height: 1.15; min-width: 0; }
+  #vdc-brand .vdc-brand-name { font-size: 14px; font-weight: 800; letter-spacing: 0.08em; color: #fff; white-space: nowrap; }
+  #vdc-brand .vdc-brand-sub { font-size: 12px; font-weight: 600; color: var(--vdc-ink-muted); letter-spacing: 0.04em; }
+  #vdc-brand .vdc-search { position: relative; }
+  #vdc-brand .vdc-search input {
+    width: 100%;
+    box-sizing: border-box;
+    height: 36px;
+    padding: 0 44px 0 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: var(--vdc-navy-2);
+    color: #fff;
+    font-weight: 500; font-size: 14px; line-height: 1;
+    font-family: inherit;
+    outline: none;
+  }
+  #vdc-brand .vdc-search input::placeholder { color: var(--vdc-ink-muted); }
+  #vdc-brand .vdc-search input:focus-visible { border-color: var(--vdc-accent); box-shadow: 0 0 0 3px rgba(34, 163, 145, 0.35); }
+  #vdc-brand .vdc-search kbd {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    font-weight: 600; font-size: 11px; line-height: 1; font-family: inherit; color: var(--vdc-ink-muted);
+    border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 4px; padding: 3px 5px; pointer-events: none;
+  }
+  #vdc-brand .vdc-search-empty { margin: 0; font-size: 12px; color: var(--vdc-ink-muted); min-height: 0; }
+  #vdc-brand .vdc-home-btn {
+    display: flex; align-items: center; gap: 10px;
+    width: 100%; min-height: 38px; padding: 0 10px;
+    border: 0; border-radius: 8px; cursor: pointer;
+    background: transparent; color: var(--vdc-ink);
+    font-weight: 600; font-size: 14px; line-height: 1.2; font-family: inherit; text-align: left;
+  }
+  #vdc-brand .vdc-home-btn .vdc-ico { width: 22px; text-align: center; font-size: 16px; }
+  #vdc-brand .vdc-home-btn:hover { background: rgba(255, 255, 255, 0.07); }
+  #vdc-brand .vdc-home-btn[aria-current="page"] { background: rgba(34, 163, 145, 0.18); color: #fff; box-shadow: inset 3px 0 0 var(--vdc-accent); }
+  #vdc-brand .vdc-home-btn:focus-visible { outline: 2px solid var(--vdc-accent); outline-offset: 1px; }
+
+  /* ---------- Menu originale reso persistente ---------- */
+  html.vdc-on body #side-menu.side-menu,
+  html.vdc-on body #side-menu.side-menu.hidden,
+  html.vdc-on body.menu-fullscreen-open #side-menu.side-menu {
+    display: flex !important;
+    flex-direction: column !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    position: fixed !important;
+    inset: auto !important;
+    top: var(--vdc-brand-h) !important;
+    left: 0 !important;
+    right: auto !important;
+    bottom: 0 !important;
+    width: var(--vdc-side) !important;
+    min-width: 0 !important;
+    max-width: var(--vdc-side) !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-right: 1px solid var(--vdc-line) !important;
+    border-radius: 0 !important;
+    transform: none !important;
+    box-shadow: none !important;
+    background: var(--vdc-navy) !important;
+    color: var(--vdc-ink) !important;
+    z-index: 1040 !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  html.vdc-on body #side-menu .side-menu-header { display: none !important; }
+  html.vdc-on body #menu-overlay { display: none !important; }
+  /* Il pulsante "⋮ Menu" aprirebbe il cassetto sopra la barra laterale già visibile. */
+  html.vdc-on body #menu-toggle-btn { display: none !important; }
+
+  html.vdc-on body #side-menu .side-menu-body {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 1px !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 4px 10px 24px !important;
+    background: transparent !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  }
+  html.vdc-on body #side-menu .menu-section {
+    display: contents !important;
+  }
+  /* I titoli originali restano nel DOM per le tecnologie assistive. */
+  html.vdc-on body #side-menu .menu-section-title {
+    position: absolute !important;
+    width: 1px !important; height: 1px !important;
+    margin: -1px !important; padding: 0 !important;
+    overflow: hidden !important; clip: rect(0 0 0 0) !important;
+    white-space: nowrap !important; border: 0 !important;
+  }
+
+  html.vdc-on body #side-menu .side-menu-body > *,
+  html.vdc-on body #side-menu .menu-section > * { order: 900; }
+
+  html.vdc-on body #side-menu .vdc-group-label {
+    display: block;
+    margin: 14px 6px 4px;
+    font-weight: 700; font-size: 11px; line-height: 1.2;
+    font-family: inherit;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--vdc-ink-muted);
+  }
+  html.vdc-on body #side-menu .vdc-group-label.vdc-empty { display: none !important; }
+
+  html.vdc-on body #side-menu .menu-title-btn,
+  html.vdc-on body #side-menu .menu-section .menu-title-btn {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 7px 10px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--vdc-ink) !important;
+    font-weight: 500 !important; font-size: 14px !important; line-height: 1.25 !important;
+    font-family: inherit !important;
+    letter-spacing: 0 !important;
+    text-align: left !important;
+    text-transform: none !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+    transform: none !important;
+  }
+  html.vdc-on body #side-menu .menu-title-btn.hidden,
+  html.vdc-on body #side-menu .menu-section .menu-title-btn.hidden,
+  html.vdc-on body #side-menu [hidden] { display: none !important; }
+  html.vdc-on body #side-menu .menu-title-btn:hover { background: rgba(255, 255, 255, 0.07) !important; color: #fff !important; }
+  html.vdc-on body #side-menu .menu-title-btn:focus-visible { outline: 2px solid var(--vdc-accent) !important; outline-offset: 1px !important; }
+  html.vdc-on body #side-menu .menu-title-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  html.vdc-on body #side-menu .menu-title-btn .menu-item-icon,
+  html.vdc-on body #side-menu .menu-section .menu-item-icon {
+    display: inline-flex !important;
+    align-items: center; justify-content: center;
+    width: 22px !important; height: 22px !important;
+    min-width: 22px !important; flex: 0 0 22px !important;
+    margin: 0 !important; padding: 0 !important;
+    border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+    font-size: 15px !important; line-height: 1 !important;
+  }
+  html.vdc-on body #side-menu .pending-users-badge,
+  html.vdc-on body #side-menu .notification-bell-badge { margin-left: auto; }
+
+  html.vdc-on body #side-menu .navigation-preference-setting {
+    display: grid !important;
+    grid-template-columns: 22px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 10px;
+    padding: 7px 10px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 8px;
+    background: transparent !important;
+    color: var(--vdc-ink) !important;
+    font-size: 14px;
+  }
+  html.vdc-on body #side-menu .navigation-preference-setting .menu-item-icon { grid-row: 1 / span 2; }
+  html.vdc-on body #side-menu .navigation-preference-setting label { color: var(--vdc-ink) !important; font-size: 14px !important; font-weight: 500 !important; }
+  html.vdc-on body #side-menu .navigation-preference-setting select {
+    width: 100%; min-height: 30px; border-radius: 6px; font-size: 13px;
+    background: var(--vdc-navy-2); color: #fff; border: 1px solid rgba(255, 255, 255, 0.16);
+  }
+
+  /* ---------- Barra superiore ---------- */
+  #vdc-topbar { display: none; }
+  html.vdc-on #vdc-topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: fixed;
+    top: 0;
+    left: var(--vdc-side);
+    right: 0;
+    height: var(--vdc-top);
+    box-sizing: border-box;
+    padding: 0 20px 0 28px;
+    background: #fff;
+    border-bottom: 1px solid var(--vdc-card-line);
+    z-index: 1040;
+    color: #12263a;
+    font-family: inherit;
+  }
+  #vdc-topbar .vdc-crumb { display: grid; flex: 1 1 auto; min-width: 140px; line-height: 1.15; margin-right: auto; }
+  #vdc-topbar .vdc-crumb small { white-space: nowrap; font-size: 12px; color: #6a7c90; font-weight: 600; letter-spacing: 0.03em; }
+  #vdc-topbar .vdc-title { margin: 0; font-size: 17px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #0f2233; }
+  #vdc-topbar .vdc-chip {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 320px;
+    height: 30px; padding: 0 10px; border-radius: 999px;
+    border: 1px solid var(--vdc-card-line); background: #f7f9fb;
+    font-size: 13px; font-weight: 600; color: #2a3f55;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #vdc-topbar .vdc-chip:empty { display: none; }
+  #vdc-topbar .vdc-tool {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 34px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--vdc-card-line); background: #fff; color: #12263a;
+    font-weight: 600; font-size: 14px; line-height: 1; font-family: inherit;
+  }
+  #vdc-topbar .vdc-tool:hover { background: #f1f5f9; }
+  #vdc-topbar .vdc-tool:focus-visible { outline: 2px solid var(--vdc-accent); outline-offset: 2px; }
+  #vdc-topbar .vdc-tool[hidden] { display: none; }
+
+  @media (max-width: 1279px) {
+    /* Su desktop stretti lo stato connessione resta visibile nella Panoramica. */
+    #vdc-topbar #vdc-conn-chip { display: none; }
+    #vdc-topbar .vdc-chip { max-width: 200px; }
+    html.vdc-on body main.container { padding: 20px 20px 48px !important; }
+  }
+
+  /* ---------- Area di lavoro ---------- */
+  html.vdc-on body main.container {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 24px 32px 56px !important;
+    box-sizing: border-box !important;
+  }
+  html.vdc-on body .card { border-radius: 12px; }
+  html.vdc-on body main.container input:not([type="checkbox"]):not([type="radio"]),
+  html.vdc-on body main.container select,
+  html.vdc-on body main.container textarea { font-size: 15px; }
+
+  /* Pagine operative a schermo intero (non modali): partono dal bordo della barra laterale. */
+  html.vdc-on body .management-page,
+  html.vdc-on body .tree-search-page,
+  html.vdc-on body .green-areas-page,
+  html.vdc-on body .urban-furniture-page,
+  html.vdc-on body .wastewater-plants-page,
+  html.vdc-on body .pv-page,
+  html.vdc-on body #map-fullscreen-page {
+    left: var(--vdc-side) !important;
+    top: var(--vdc-top) !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  /* ---------- Panoramica (home) a griglia ---------- */
+  html.vdc-on body #home-page:not(.hidden) {
+    display: grid !important;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  html.vdc-on body #home-page > * { grid-column: 1 / -1; margin: 0 !important; min-width: 0; }
+  html.vdc-on body #home-page > .home-top-grid { display: contents !important; }
+  html.vdc-on body #home-page #weather-card { grid-column: span 7; margin: 0 !important; min-width: 0; }
+  html.vdc-on body #home-page #user-card { grid-column: span 5; margin: 0 !important; min-width: 0; }
+  html.vdc-on body #home-page #user-card:not(:has(> :not(.hidden))) { display: none !important; }
+  html.vdc-on body #home-page > .home-quick-access {
+    grid-column: span 5;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+    align-self: stretch;
+  }
+  html.vdc-on body #home-page:has(#user-card > :not(.hidden)) > .home-quick-access {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+  html.vdc-on body #home-page .home-quick-access-btn { min-width: 0; min-height: 56px; font-size: 14px; }
+  html.vdc-on body #home-page .today-summary-grid {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.vdc-on body #home-page .today-summary-item { min-width: 0; min-height: 76px; font-size: 14px; }
+  html.vdc-on body #home-page #commesse-lista:has(> *:nth-child(2)) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)) !important;
+    gap: 12px !important;
+  }
+  html.vdc-on body #home-page .squadre-lista:has(> .squadra-item ~ .squadra-item) {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)) !important;
+    gap: 16px !important;
+    align-items: start;
+  }
+  html.vdc-on body #home-page .squadre-lista > .squadra-item { margin: 0 !important; min-width: 0; }
+  html.vdc-on body .squadre-empty-state { padding: 24px 16px 28px; }
+  html.vdc-on body .squadre-empty-state-image { width: min(100%, 420px); max-height: 240px; }
+  html.vdc-on body .squadre-empty-state h3 { font-size: 22px; }
+
+  html.vdc-on body #home-page > header.logo-card { padding: 14px 18px !important; }
+  html.vdc-on body #home-page > header.logo-card .logo-head { justify-content: flex-start; gap: 10px; }
+
+  /* Testi leggibili su desktop, senza alterare i controlli impianto protetti. */
+  html.vdc-on body main.container h2 { font-size: 19px; }
+  html.vdc-on body main.container .muted { font-size: 14px; }
+}

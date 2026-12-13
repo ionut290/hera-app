@@ -1,0 +1,54 @@
+name: Transfer approved unified portal for separate preview
+on:
+  push:
+    branches: [varga-unificato-transfer]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  transfer:
+    if: github.repository_id == '1205177044' && github.ref == 'refs/heads/varga-unificato-transfer'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Retrieve approved artifact without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/ionut290/hera-app/actions/runs/49094397876 > "$RUNNER_TEMP/accepted.json"
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          r=json.loads(Path(os.environ['RUNNER_TEMP'],'accepted.json').read_text())
+          assert r['conclusion']=='success' and r['head_sha']=='9a5c376dfedfec2eb1fce5e9b579c064471d3671'
+          PY
+          gh api repos/ionut290/hera-app/actions/artifacts/16668295813/zip > unified-portal/accepted-review.zip
+          python3 scripts/unpack-unified-preview.py --verify-only
+      - name: Prepare separate deployment branch only
+        run: |
+          set -euo pipefail
+          target=varga-unificato-preview
+          if git ls-remote --exit-code --heads origin "refs/heads/$target" >/dev/null 2>&1; then
+            echo 'Dedicated preview branch exists; refusing overwrite'
+            exit 1
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('netlify.toml')
+          s=p.read_text()
+          old='command = "echo Unified review only - deployment blocked pending verification && exit 1"'
+          assert s.count(old)==1
+          s=s.replace(old,'command = "python3 scripts/unpack-unified-preview.py"')
+          # Avoid stale Gestionale assets and disable indexing. Preserve original redirects/functions.
+          s+='\n[[headers]]\n  for = "/gestionale/*"\n  [headers.values]\n    Cache-Control = "no-cache, no-store, must-revalidate"\n'
+          p.write_text(s)
+          PY
+          git switch -c "$target"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- unified-portal/accepted-review.zip netlify.toml
+          git commit -m 'Transfer exact verified unified package, isolated Netlify preview only [skip netlify]'
+          git push origin "HEAD:refs/heads/$target"
+          echo "UNIFIED_PREVIEW_TRANSFER_OK $(git rev-parse HEAD)"

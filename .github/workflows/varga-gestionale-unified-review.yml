@@ -9,11 +9,12 @@ jobs:
   integration:
     if: github.repository_id == '1205177044' && github.ref == 'refs/heads/varga-gestionale-unificato'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
           path: cantieri
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -40,6 +41,24 @@ jobs:
         run: |
           git diff --exit-code 5de4105e2e6ea17eed024dda9aaa2a61665597e9 HEAD -- netlify/functions functions android ios app.js firebase-config.js auth-login-fix.js fatto-button-immediate.js native-android-runtime.js approval-access.js sw.js
           echo 'UNIFIED_ORIGINAL_SOURCE_UNCHANGED'
+      - name: Test shared browser authentication with isolated Auth emulator
+        working-directory: cantieri
+        env:
+          NODE_PATH: ${{ runner.temp }}/varga-unified-auth/node_modules
+          VARGA_TEST_DIR: ${{ runner.temp }}/varga-unified-auth
+        run: |
+          set -euo pipefail
+          mkdir -p "$VARGA_TEST_DIR"
+          npm install --prefix "$VARGA_TEST_DIR" --no-save --no-audit --no-fund playwright@1.55.0 firebase-tools@14.27.0
+          "$VARGA_TEST_DIR/node_modules/.bin/playwright" install --with-deps chromium
+          for version in 10.12.5 12.18.0; do
+            mkdir -p "$VARGA_TEST_DIR/$version"
+            for asset in firebase-app-compat.js firebase-auth-compat.js; do
+              curl --fail --silent --show-error --location --retry 2 "https://www.gstatic.com/firebasejs/$version/$asset" -o "$VARGA_TEST_DIR/$version/$asset"
+            done
+          done
+          printf '%s\n' '{"emulators":{"auth":{"host":"127.0.0.1","port":9099},"ui":{"enabled":false},"singleProjectMode":true}}' > "$VARGA_TEST_DIR/firebase.json"
+          "$VARGA_TEST_DIR/node_modules/.bin/firebase" emulators:exec --only auth --project demo-varga-unified --config "$VARGA_TEST_DIR/firebase.json" "node unified-portal/browser-auth.test.cjs"
       - name: Save review-only candidate, not a deployment
         uses: actions/upload-artifact@v4
         with:

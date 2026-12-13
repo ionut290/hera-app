@@ -1,3 +1,4 @@
+# STAGING: intentionally block builds until external services are isolated.
 [build]
   command = "echo Unified review only - deployment blocked pending verification && exit 1"
   publish = "www"

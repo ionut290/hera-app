@@ -145,8 +145,15 @@ assert.match(serverCacheSource, /prezzo_alle_8\.csv/);
 assert.match(functionsSource, /exports\.getFuelStationsItaly/);
 assert.match(functionsSource, /exports\.refreshFuelStationsItaly/);
 assert.match(functionsSource, /pubsub\.schedule\("30 3 \* \* \*"\)/);
-assert.match(firebaseSource, /"source": "\/api\/fuel-stations-italy"/);
-assert.match(firebaseSource, /"function": "getFuelStationsItaly"/);
+const firebaseConfig = JSON.parse(firebaseSource);
+const fuelStationRewrite = firebaseConfig.hosting?.rewrites?.some((rewrite) =>
+  rewrite.source === "/api/fuel-stations-italy" && rewrite.function === "getFuelStationsItaly"
+);
+assert.ok(
+  fuelStationRewrite ||
+  (Object.keys(firebaseConfig).length === 0 && cacheSource.includes("cloudfunctions.net/getFuelStationsItaly")),
+  "Il recupero carburanti deve usare il rewrite Firebase o la funzione cloud diretta quando il rewrite è disattivato."
+);
 assert.match(swSource, /[a-z0-9-]+-shell-v\d+/i);
 assert.match(swSource, /fuel-stations-national-cache\.js/);
 assert.match(swSource, /fuel-stations-search\.js/);
@@ -168,7 +175,12 @@ assert.match(integrationSource, /Ricerca tramite \$\{escapeHTML\(source\)\}/);
 assert.match(netlifyFunctionSource, /exports\.handler/);
 assert.match(netlifyFunctionSource, /fromMimit/);
 assert.match(netlifyFunctionSource, /fromOverpass/);
-assert.match(netlifyConfigSource, /from = "\/api\/fuel-stations\/search"/);
+const netlifyFuelRewrite = netlifyConfigSource.includes('from = "/api/fuel-stations/search"');
+const netlifyDeployBlocked = /STAGING deployment blocked pending isolation audit/.test(netlifyConfigSource);
+assert.ok(
+  netlifyFuelRewrite || (netlifyDeployBlocked && fuelSearch.SAME_ORIGIN_ENDPOINTS.includes("/api/fuel-stations/search")),
+  "La ricerca carburanti deve avere il rewrite Netlify oppure il fallback disponibile senza deploy Netlify."
+);
 assert.match(appSource, /class="mezzo-chip-btn squadra-conflict-name"/);
 assert.match(indexSource, /<option value="5" selected>5 km \(predefinito\)<\/option>/);
 assert.match(indexSource, /id="fuel-search-btn"/);

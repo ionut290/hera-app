@@ -2,26 +2,54 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8">
+  <!-- STAGING quarantine: remove only after full endpoint and native audit. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://maps.googleapis.com; style-src 'self' 'unsafe-inline' https://unpkg.com; connect-src 'self' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; frame-src 'self' https:; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: https:">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <script>
     // Capacitor iOS can report a zero safe-area inset while drawing under the status bar.
     (() => {
       const markNativeIOS = () => {
         const capacitor = window.Capacitor;
+        const userAgent = navigator.userAgent || "";
+        const isIOSDevice = /iPhone|iPad|iPod/i.test(userAgent)
+          || /iPhone|iPad|iPod/i.test(navigator.platform || "");
         const nativeIOS = location.protocol === "capacitor:"
-          || Boolean(capacitor?.isNativePlatform?.() && capacitor?.getPlatform?.() === "ios");
-        if (nativeIOS) document.documentElement.classList.add("varga-ios-native-safe-area");
+          || Boolean(capacitor?.isNativePlatform?.() && capacitor?.getPlatform?.() === "ios")
+          // Keep the header below the status bar even if the Capacitor bridge is late.
+          // The iOS app is always served from an iPhone/iPad webview.
+          || isIOSDevice;
+        if (nativeIOS) {
+          document.documentElement.classList.add("varga-ios-native-safe-area");
+          // Expose an explicit device class for the root layout; this avoids relying
+          // only on env(safe-area-inset-top), which can be zero in WKWebView.
+          if (document.body) {
+            document.body.classList.add("varga-ios-device");
+          } else {
+            window.addEventListener("DOMContentLoaded", () => {
+              document.body?.classList.add("varga-ios-device");
+            }, { once: true });
+          }
+        }
+        return nativeIOS;
       };
-      markNativeIOS();
-      document.addEventListener("DOMContentLoaded", markNativeIOS, { once: true });
+      // Capacitor can expose its bridge after the document head has loaded.
+      // Retry briefly so the iOS safe-area class is always applied before the header is shown.
+      let nativeIOSDetected = markNativeIOS();
+      const retryNativeIOS = () => {
+        nativeIOSDetected = markNativeIOS() || nativeIOSDetected;
+        if (nativeIOSDetected) window.clearInterval(nativeIOSRetryTimer);
+      };
+      const nativeIOSRetryTimer = window.setInterval(retryNativeIOS, 100);
+      window.setTimeout(() => window.clearInterval(nativeIOSRetryTimer), 3000);
+      document.addEventListener("DOMContentLoaded", retryNativeIOS, { once: true });
     })();
   </script>
   <title>Hera App - Commesse</title>
   <meta name="theme-color" content="#111214">
   <script>
     (() => {
-      const PWA_EMERGENCY_CACHE_RESET_VERSION = "20260902-verde-levato2";
-      const ANDROID_EMERGENCY_CACHE_RESET_VERSION = "20260812-android1";
+      const PWA_EMERGENCY_CACHE_RESET_VERSION = "20261203-auth-firebase2";
+      const ANDROID_EMERGENCY_CACHE_RESET_VERSION = "20261203-auth-firebase2";
       const PWA_EMERGENCY_CACHE_RESET_KEY = "heraPwaCacheResetVersion";
       const url = new URL(window.location.href);
       const isNativeAndroid = Boolean(
@@ -87,7 +115,7 @@
   <link rel="stylesheet" href="urban-furniture.css?v=20260830-completesheet1">
   <link rel="stylesheet" href="wastewater-plants.css?v=20260830a">
   <link rel="stylesheet" href="wastewater-infrastructure.css?v=20260830a">
-  <link rel="stylesheet" href="ios-safe-area.css?v=20261122-rotation-safe-area1">
+  <link rel="stylesheet" href="ios-safe-area.css?v=20261204-top-layout3">
   <link rel="stylesheet" href="snow-plan-operations.css?v=20261123-snow-ux1">
   <link rel="stylesheet" href="salatura-strada-integration.css?v=20261123-unified1">
 </head>
@@ -766,7 +794,7 @@
   <script src="https://www.gstatic.com/firebasejs/12.18.0/firebase-messaging-compat.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="heavy-libs-lazy-loader.js?v=20260815a"></script>
-  <script src="firebase-config.js?v=20260830-firestore-read-fix2"></script>
+  <script src="firebase-config.js?v=20261203-auth-firebase2"></script>
   <script src="android-prelogin-permission-gate.js?v=20261121-android-login-privacy1"></script>
   <script src="native-android-runtime.js?v=20260726-fatto1"></script>
   <script src="notification-center.js?v=20260830-firestore-read-fix1"></script>
@@ -782,6 +810,7 @@
   <script src="fuel-stations-national-cache.js?v=20260723b"></script>
   <script src="fuel-stations-search.js?v=20260723a"></script>
   <script src="app.js?v=20260928-maps-waze-direct1"></script>
+<script src="management-navigation-repair.js?v=20261128-panel-rebind1"></script>
   <script src="green-assistant.js?v=20260830-brave-manuals3"></script>
   <script src="android-play-store-install.js?v=20260828a"></script>
   <script src="maintenance-price-code-display-guard.js?v=20260824-a1ordinary3"></script>
@@ -860,7 +889,7 @@
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js?v=20261120-password-selfservice1", { updateViaCache: "none" }).catch((error) => {
+        navigator.serviceWorker.register("./sw.js?v=20261203-auth-firebase2", { updateViaCache: "none" }).catch((error) => {
           console.warn("Service Worker non registrato:", error);
         });
       });

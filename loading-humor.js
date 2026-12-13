@@ -222,7 +222,13 @@
         }
         if (authStateResolved) {
           revealLoginGate("La sessione salvata non è più valida. Accedi di nuovo una sola volta.");
+          return;
         }
+        // Never leave the user blocked forever when Firebase cannot resolve the
+        // persisted session (offline network, stale native token, or provider delay).
+        // Showing the normal login keeps existing accounts/data untouched.
+        authStateResolved = true;
+        revealLoginGate("Non riesco a verificare l'accesso salvato. Accedi di nuovo.");
       }, Math.max(1000, AUTH_WATCH_MAX_MS - LOGIN_FAILSAFE_MS));
       return;
     }

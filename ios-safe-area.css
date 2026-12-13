@@ -158,3 +158,17 @@ html.varga-ios-native-safe-area .cantiere-doc-navigation-overlay {
 html.varga-ios-native-safe-area .cantiere-doc-navigation-panel {
   max-height: calc(100dvh - var(--varga-ios-safe-top) - env(safe-area-inset-bottom, 0px));
 }
+
+
+/*
+ * iOS root-layout fallback:
+ * Some WKWebView builds report zero env(safe-area-inset-top) and render the
+ * commessa dashboard at viewport y=0. Reserve the complete status/Dynamic Island
+ * band on the root container so every page header starts below it.
+ */
+@media (max-width: 560px) and (orientation: portrait) {
+  html.varga-ios-native-safe-area body > main.container,
+  body.varga-ios-device > main.container {
+    padding-top: max(76px, calc(14px + env(safe-area-inset-top, 0px))) !important;
+  }
+}

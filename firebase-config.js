@@ -1,11 +1,35 @@
-window.firebaseConfig = {
-  apiKey: "AIzaSyBHZG9D1H5YOT9QUzG-cdSdftlreDJNa_k",
-  authDomain: "hera-app-6cd2b.firebaseapp.com",
-  projectId: "hera-app-6cd2b",
-  storageBucket: "hera-app-6cd2b.firebasestorage.app",
-  messagingSenderId: "645390631375",
-  appId: "1:645390631375:web:df3659a23812560e4012ba"
-};
+// STAGING ONLY: supply the public Firebase web API key through a local runtime config.
+// Never reuse production Firebase credentials in this branch.
+const stagingFirebaseConfig = window.__VARGA_STAGING_FIREBASE_CONFIG__;
+window.firebaseConfig = Object.freeze({
+  apiKey: typeof stagingFirebaseConfig?.apiKey === "string" ? stagingFirebaseConfig.apiKey : "STAGING_KEY_NOT_CONFIGURED",
+  authDomain: typeof stagingFirebaseConfig?.authDomain === "string" ? stagingFirebaseConfig.authDomain : "varga-cantieri-v2-staging.firebaseapp.com",
+  projectId: typeof stagingFirebaseConfig?.projectId === "string" ? stagingFirebaseConfig.projectId : "varga-cantieri-v2-staging",
+  storageBucket: typeof stagingFirebaseConfig?.storageBucket === "string" ? stagingFirebaseConfig.storageBucket : "varga-cantieri-v2-staging.firebasestorage.app",
+  messagingSenderId: typeof stagingFirebaseConfig?.messagingSenderId === "string" ? stagingFirebaseConfig.messagingSenderId : "394791335182",
+  appId: typeof stagingFirebaseConfig?.appId === "string" ? stagingFirebaseConfig.appId : "1:394791335182:web:6c31c93ac34e64c881935f"
+});
+
+// Initialize Firebase immediately after its compat SDK and runtime config load.
+// This prevents the saved-session check from starting before Firebase Auth exists.
+window.__vargaFirebaseReady = false;
+window.__vargaFirebaseInitError = null;
+try {
+  const runtimeFirebaseConfig = window.firebaseConfig;
+  const hasUsableFirebaseConfig = Boolean(
+    runtimeFirebaseConfig?.apiKey
+    && runtimeFirebaseConfig.apiKey !== "STAGING_KEY_NOT_CONFIGURED"
+    && runtimeFirebaseConfig?.projectId
+    && runtimeFirebaseConfig?.appId
+  );
+  if (hasUsableFirebaseConfig && window.firebase && typeof window.firebase.initializeApp === "function") {
+    if (!window.firebase.apps?.length) window.firebase.initializeApp(runtimeFirebaseConfig);
+    window.__vargaFirebaseReady = Boolean(window.firebase.apps?.length);
+  }
+} catch (error) {
+  window.__vargaFirebaseInitError = error;
+  console.error("Firebase startup initialization failed:", error);
+}
 
 function recoverAbandonedFirestoreDiagnosticListeners() {
   const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });

@@ -2,7 +2,7 @@ name: Cantieri Web 0.02 - authenticated staging preview
 on:
   push:
     branches: [cantieri-web-001]
-    paths: ['.github/workflows/cantieri-web-001-preview.yml']
+    paths: ['.github/workflows/cantieri-web-001-preview.yml', 'scripts/test-cantieri-web-002-launcher.cjs', 'scripts/build-cantieri-web-002.mjs', 'scripts/cantieri-web-002-launcher.js']
   workflow_dispatch:
 permissions:
   contents: read

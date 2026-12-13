@@ -1,0 +1,94 @@
+name: Cantieri Desktop - original operational source (build only)
+on:
+  push:
+    branches: [cantieri-web-001]
+    paths: ['scripts/build-cantieri-desktop-original.mjs','.github/workflows/cantieri-desktop-original.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cantieri-desktop-original
+  cancel-in-progress: true
+jobs:
+  original-package:
+    if: github.repository_id == '1205177044' && github.ref == 'refs/heads/cantieri-web-001'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: web
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: original
+          ref: b5a69aff73a0f143cd3eb05a051d2786eb66cb59
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the exact original Netlify production source
+        working-directory: original
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = b5a69aff73a0f143cd3eb05a051d2786eb66cb59
+          grep -q 'projectId: "hera-app-6cd2b"' firebase-config.js
+          test "$(git hash-object scripts/check-fatto-whazzup-immutable.js)" = 982c5015da3590311fb52d4395e13387f3f2958e
+          test "$(git hash-object scripts/check-fatto-whazzup-isolation.js)" = 7f2f7f4be8f08ebd65ac69fe21139b7eb601d4d1
+          node scripts/check-fatto-whazzup-immutable.js
+          node scripts/check-fatto-whazzup-isolation.js
+      - name: Existing critical and authentication tests
+        working-directory: original
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check:fatto-critical
+          npm run check:auth-stability
+          node scripts/check-critical-flows.js
+      - name: Build complete original public Web package
+        working-directory: original
+        env:
+          VARGA_BUILD_VERSION: desktop-original-v1
+          COMMIT_REF: ''
+          DEPLOY_ID: ''
+        run: |
+          node scripts/stamp-pwa-build-version.js
+          node scripts/prepare-capacitor-web.js
+          node scripts/prepare-netlify-web.cjs
+          node scripts/check-netlify-public-build.cjs
+          node ../web/scripts/build-cantieri-desktop-original.mjs
+          node scripts/check-netlify-public-build.cjs
+          git diff --name-only | sort > "$RUNNER_TEMP/original-diff"
+          printf '%s\n' index.html sw.js > "$RUNNER_TEMP/expected-diff"
+          diff -u "$RUNNER_TEMP/expected-diff" "$RUNNER_TEMP/original-diff"
+      - name: Original browser regression on generated public package (no production access)
+        working-directory: original
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.55.0
+          npx playwright install --with-deps chromium
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('tests/e2e/startup-smoke.spec.js')
+          text=p.read_text()
+          anchor="const { test, expect } = require('@playwright/test');"
+          assert text.count(anchor)==1
+          # Safety harness only: page-level fixture routes in the original suite
+          # retain precedence. No external API or production Firebase requests.
+          guard="""\ntest.use({serviceWorkers:'block'});\ntest.beforeEach(async({context})=>{await context.route('**/*',route=>{const req=route.request(),u=new URL(req.url());if(u.origin==='http://127.0.0.1:4173')return route.continue();if(req.method()==='GET'&&['script','stylesheet','font'].includes(req.resourceType())&&['www.gstatic.com','unpkg.com','cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com','apis.google.com'].includes(u.hostname))return route.continue();return route.abort();});});\n"""
+          p.write_text(text.replace(anchor,anchor+guard))
+          PY
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory www > "$RUNNER_TEMP/varga-desktop-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:4173/ -o /dev/null && break; sleep 1; done
+          E2E_APP_URL=http://127.0.0.1:4173 npx playwright test tests/e2e/startup-smoke.spec.js --browser=chromium --workers=1 --reporter=line
+      - name: Upload review-only public package
+        uses: actions/upload-artifact@v4
+        with:
+          name: cantieri-original-desktop-public
+          path: original/www/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Confirm no deploy or production writes
+        run: |
+          echo 'Original production source + desktop-only CSS. Existing Netlify backend and settings not changed.'
+          echo 'Release requires verified hosting with original server functions and authenticated access; no data or rules deployment.'

@@ -1,6 +1,7 @@
 import firebase from 'firebase/compat/app';
 import 'firebase/compat/auth';
 import 'firebase/compat/firestore';
+import {createOriginalWebGoogleLogin} from './web-002-original-google.mjs';
 import {connectLocalFirebase,makeStagingWebConfig} from '../firebase-runtime-provider.mjs';
 import {createOriginalRuntimeEntry} from '../original-runtime-entry.mjs';
 import {createLegacyFirebaseNamespace} from '../legacy-firebase-namespace.mjs';
@@ -110,10 +111,16 @@ async function start(){
   if(authBusy||auth.currentUser)return;
   setBusy(true);$('password').value='';msg('Apertura accesso '+(kind==='google'?'Google':'Apple')+'…');
   try{
-   const provider=kind==='google'?new firebase.auth.GoogleAuthProvider():new firebase.auth.OAuthProvider('apple.com');
-   if(kind==='google')provider.setCustomParameters({prompt:'select_account'});
-   else provider.addScope('email');
-   await auth.signInWithPopup(provider);
+   if(kind==='google'){
+    // Exact browser helper generated from the pinned original auth-login-fix.js.
+    await createOriginalWebGoogleLogin(firebase)();
+   }else{
+    // Original Apple provider identity, adapted to the browser: native plugin
+    // credentials cannot be obtained in desktop browsers.
+    const provider=new firebase.auth.OAuthProvider('apple.com');
+    provider.addScope('email');
+    await auth.signInWithPopup(provider);
+   }
   }catch(error){fail(error);}finally{setBusy(false);}
  }
  $('google-login').onclick=()=>social('google');
